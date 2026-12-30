@@ -1,0 +1,148 @@
+export type Row = Record<string, string>;
+export const sales = [
+    "Customers",
+    "Quotes",
+    "Sales Orders",
+    "Invoices",
+    "Recurring Invoices",
+    "Delivery Challans",
+    "Payments Received",
+    "Credit Notes",
+  ],
+  buying = [
+    "Vendors",
+    "Expenses",
+    "Recurring Expenses",
+    "Purchase Orders",
+    "Bills",
+    "Recurring Bills",
+    "Payments Made",
+    "Vendor Credits",
+  ];
+const contact = "Name,Email?,Phone?,GSTIN?,Address?,Payment terms?",
+  repeat = "Frequency,End date?",
+  payment = "Date,Amount,Method,Reference?",
+  invoice = "Customer,Number,Date,Due date,Lines",
+  bill = invoice.replace("Customer", "Vendor"),
+  expense = "Vendor?,Date,Category,Amount,Method";
+export const forms: Record<string, string> = {
+  Items: "Name,SKU,Unit,Rate,Cost?,Opening stock?,Tax %?",
+  "Inventory Adjustments": "Item,Date,Quantity change,Reason",
+  Customers: contact,
+  Quotes: "Customer,Number,Date,Expiry date,Lines",
+  "Sales Orders": "Customer,Number,Date,Delivery date?,Lines",
+  Invoices: invoice,
+  "Recurring Invoices": invoice + "," + repeat,
+  "Delivery Challans": "Customer,Number,Date,Destination,Lines",
+  "Payments Received": "Customer,Invoice?," + payment,
+  "Credit Notes": "Customer,Invoice?,Number,Date,Reason,Lines",
+  Vendors: contact,
+  Expenses: expense,
+  "Recurring Expenses": expense + "," + repeat,
+  "Purchase Orders": "Vendor,Number,Date,Delivery date?,Lines",
+  Bills: bill,
+  "Recurring Bills": bill + "," + repeat,
+  "Payments Made": "Vendor,Bill?," + payment,
+  "Vendor Credits": "Vendor,Bill?,Number,Date,Reason,Lines",
+  Documents: "Name,Date,File",
+  "Personal profile": "Name,Email,Phone?,Job title?",
+  "Company profile": "Name,Email,Phone?,Address?,GSTIN?,Website?",
+};
+export const categories = [
+  "Operations",
+  "Payroll",
+  "Marketing",
+  "Software",
+  "Other",
+];
+export const date = (d = new Date()) =>
+  new Date(+d - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+export const month = (offset: number) =>
+  new Date(new Date().getFullYear(), new Date().getMonth() + offset, 1);
+export const money = (n: number) =>
+  "₹" + n.toLocaleString("en-IN", { maximumFractionDigits: 2 });
+export const total = (lines: Row[]) =>
+  lines.reduce(
+    (s, l) =>
+      s + Math.round(+l.Quantity * +l.Rate * (100 + Number(l.Tax || 0))),
+    0,
+  ) / 100;
+export function seed() {
+  const names = [
+      "Acme Studios",
+      "Pixelcraft Labs",
+      "Northstar Co.",
+      "Vertex Solutions",
+      "Bluewave Design",
+    ],
+    vendors = ["Figma", "WeWork", "Razorpay", "Google Ads", "Notion"];
+  let rows: Row[] = [];
+  function add(Type: string, data: Row) {
+    rows.push({ Type, id: String(rows.length), ...data });
+  }
+  names.forEach((Name, i) => {
+    add("Customers", { Name });
+    add("Vendors", { Name: vendors[i] });
+  });
+  add("Items", {
+    Name: "Design services",
+    SKU: "DS-01",
+    Unit: "Project",
+    Rate: "25000",
+  });
+  for (let i = 0; i < 12; i++) {
+    let Date = date(month(-i)),
+      income = [
+        385000, 312000, 354000, 238000, 280000, 164000, 185000, 144000, 195000,
+        150000, 110000, 90000,
+      ][i],
+      cost = [
+        165000, 135000, 156000, 98000, 124000, 72000, 94000, 58000, 63000,
+        72000, 58000, 44000,
+      ][i];
+    function doc(Type: string, Amount: number, j: number) {
+      add(Type, {
+        [Type === "Invoices" ? "Customer" : "Vendor"]:
+          Type === "Invoices" ? names[j] : vendors[j],
+        Date,
+        Number: (Type === "Invoices" ? "INV-" : "BILL-") + (1054 - i * 3 - j),
+        "Due date": date(month(1 - i)),
+        Amount: String(Amount),
+        Lines: JSON.stringify([
+          {
+            Item: "Design services",
+            Quantity: "1",
+            Rate: String(Amount),
+            Tax: "0",
+          },
+        ]),
+      });
+    }
+    doc("Invoices", income + 24000, 0);
+    doc("Bills", cost * 0.4 + 12000, 1);
+    add("Payments Made", {
+      Vendor: vendors[1],
+      Date,
+      Amount: String(cost * 0.4),
+      Method: "Bank transfer",
+      Bill: "BILL-" + (1053 - i * 3),
+    });
+    [0.3, 0.15, 0.1, 0.05].forEach((p, j) =>
+      add("Expenses", {
+        Date,
+        Vendor: vendors[[2, 3, 0, 4][j]],
+        Category: categories[j + 1],
+        Method: "Card",
+        Amount: String(cost * p),
+      }),
+    );
+    add("Payments Received", {
+      Customer: names[0],
+      Date,
+      Amount: String(income),
+      Method: "Bank transfer",
+      Invoice: "INV-" + (1054 - i * 3),
+    });
+  }
+  return rows.reverse();
+}

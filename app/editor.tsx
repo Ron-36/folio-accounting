@@ -1,0 +1,253 @@
+import { useState } from "react";
+import { Row, total, money, forms, date, categories } from "./model";
+import { Button } from "./button";
+import { Trash2 } from "lucide-react";
+const blank = { Item: "", Quantity: "1", Rate: "", Tax: "0" };
+export function Editor({
+  initial,
+  rows,
+  save,
+  close,
+}: {
+  initial: Row;
+  rows: Row[];
+  save: (r: Row, remove?: boolean) => Promise<void>;
+  close: () => void;
+}) {
+  const { Type } = initial;
+  const [r, set] = useState<Row>({ Date: date(), ...initial }),
+    [lines, update] = useState<Row[]>(
+      JSON.parse(initial.Lines || "null") || [blank],
+    ),
+    [busy, lock] = useState(false);
+  const list = (type: string) => rows.filter((x) => x.Type === type);
+  const choices: Record<string, string[]> = {
+    Frequency: ["Weekly", "Monthly", "Quarterly", "Yearly"],
+    Category: categories,
+    Method: ["Bank transfer", "Cash", "Card", "UPI", "Cheque"],
+    Invoice: list("Invoices")
+      .filter((x) => x.Customer === r.Customer)
+      .map((x) => x.Number),
+    Bill: list("Bills")
+      .filter((x) => x.Vendor === r.Vendor)
+      .map((x) => x.Number),
+  };
+  const items = list("Items");
+  async function submit(remove = false) {
+    lock(true);
+    try {
+      if (
+        !remove &&
+        list(Type).some(
+          (x) =>
+            x.id !== r.id &&
+            ((r.Number && x.Number === r.Number) || (r.SKU && x.SKU === r.SKU)),
+        )
+      )
+        throw Error("Number or SKU already exists");
+      if (
+        !remove &&
+        ["Due date", "End date", "Expiry date", "Delivery date"].some(
+          (k) => r[k] && r[k] < r.Date,
+        )
+      )
+        throw Error("Check your dates");
+      await save(
+        forms[Type].includes("Lines")
+          ? { ...r, Lines: JSON.stringify(lines), Amount: String(total(lines)) }
+          : r,
+        remove,
+      );
+    } catch (e) {
+      alert(String(e));
+    } finally {
+      lock(false);
+    }
+  }
+  return (
+    <form
+      onSubmit={(e) => {
+        e.preventDefault();
+        submit();
+      }}
+    >
+      <div className="fields">
+        {(forms[Type] + (Type.endsWith("profile") ? "" : ",Notes?"))
+          .split(",")
+          .map((raw) => {
+            const k = raw.replace("?", ""),
+              required = k === raw;
+            if (k === "Lines")
+              return (
+                <article key={k}>
+                  <h3>Line items</h3>
+                  {lines.map((line, i) => (
+                    <div className="line" key={i}>
+                      {["Item", "Quantity", "Rate", "Tax"].map((f) => (
+                        <label key={f}>
+                          {f === "Tax" ? "GST %" : f}
+                          <input
+                            required
+                            list={f === "Item" ? "Items" : undefined}
+                            type={f === "Item" ? "text" : "number"}
+                            step=".01"
+                            min={f === "Quantity" ? 0.01 : 0}
+                            max={f === "Tax" ? 100 : undefined}
+                            value={line[f]}
+                            onChange={(e) => {
+                              let value = e.target.value,
+                                item =
+                                  f === "Item" &&
+                                  items.find((x) => x.Name === value);
+                              update(
+                                lines.map((l, j) =>
+                                  i === j
+                                    ? {
+                                        ...l,
+                                        ...(item
+                                          ? {
+                                              Rate: item.Rate,
+                                              Tax: item["Tax %"] || "0",
+                                            }
+                                          : {}),
+                                        [f]: value,
+                                      }
+                                    : l,
+                                ),
+                              );
+                            }}
+                          />
+                        </label>
+                      ))}
+                      <button
+                        type="button"
+                        aria-label="Remove line"
+                        disabled={lines.length === 1}
+                        onClick={() => update(lines.filter((_, j) => i !== j))}
+                      >
+                        <Trash2 />
+                      </button>
+                    </div>
+                  ))}
+                  <div className="between">
+                    <Button
+                      type="button"
+                      variant="outline"
+                      onClick={() => update([...lines, blank])}
+                    >
+                      + Add line
+                    </Button>
+                    <b>Total {money(total(lines))}</b>
+                  </div>
+                </article>
+              );
+            const type = /date/i.test(k)
+              ? "date"
+              : /^(Rate|Cost|Opening stock|Amount|Tax %|Quantity change)$/.test(
+                    k,
+                  )
+                ? "number"
+                : k === "Email"
+                  ? "email"
+                  : "text";
+            const props = {
+              required,
+              value: r[k] || "",
+              onChange: (
+                e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>,
+              ) =>
+                set({
+                  ...r,
+                  [k]: e.target.value,
+                  ...(k === "Customer"
+                    ? { Invoice: "" }
+                    : k === "Vendor"
+                      ? { Bill: "" }
+                      : {}),
+                }),
+            };
+            return (
+              <label key={k}>
+                {k}
+                {required ? " *" : ""}
+                {choices[k] ? (
+                  <select {...props}>
+                    <option value="">Select…</option>
+                    {choices[k].map((v) => (
+                      <option key={v}>{v}</option>
+                    ))}
+                  </select>
+                ) : k === "File" ? (
+                  <>
+                    {r.File && (
+                      <a download={r.Filename} href={r.File}>
+                        Download {r.Filename}
+                      </a>
+                    )}
+                    <input
+                      type="file"
+                      required={!r.File}
+                      onChange={(e) => {
+                        const file = e.target.files?.[0];
+                        if (!file) return;
+                        if (file.size > 650000) {
+                          alert("Maximum 650 KB");
+                          e.target.value = "";
+                          return;
+                        }
+                        let reader = new FileReader();
+                        reader.onload = () =>
+                          set((old) => ({
+                            ...old,
+                            File: String(reader.result),
+                            Filename: file.name,
+                          }));
+                        reader.readAsDataURL(file);
+                      }}
+                    />
+                  </>
+                ) : (
+                  <input
+                    {...props}
+                    type={type}
+                    step=".01"
+                    min={
+                      k === "Quantity change"
+                        ? undefined
+                        : k === "Amount"
+                          ? 0.01
+                          : 0
+                    }
+                    list={k + "s"}
+                  />
+                )}
+              </label>
+            );
+          })}
+      </div>
+      {["Customers", "Vendors", "Items"].map((t) => (
+        <datalist id={t} key={t}>
+          {list(t).map((x) => (
+            <option key={x.id}>{x.Name}</option>
+          ))}
+        </datalist>
+      ))}
+      <div className="actions flex">
+        {r.id && !Type.endsWith("profile") && (
+          <Button
+            disabled={busy}
+            variant="ghost"
+            type="button"
+            onClick={() => confirm("Delete this record?") && submit(true)}
+          >
+            Delete
+          </Button>
+        )}
+        <Button type="button" variant="outline" onClick={close}>
+          Cancel
+        </Button>
+        <Button disabled={busy}>Save</Button>
+      </div>
+    </form>
+  );
+}
