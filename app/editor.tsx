@@ -1,3 +1,4 @@
+import { states, terms, taxes } from "./india";
 import { accounts, tax, financial } from "./books";
 import { useState } from "react";
 import { Row, total, money, forms, date, categories } from "./model";
@@ -29,6 +30,17 @@ export function Editor({
     [busy, lock] = useState(false);
   const list = (type: string) => rows.filter((x) => x.Type === type);
   const choices: Record<string, string[]> = {
+    State: states,
+    "Place of supply": states,
+    "Payment terms": terms.slice(0, -1),
+    "GST treatment": [
+      "Registered business",
+      "Unregistered business",
+      "Consumer",
+      "Composition taxpayer",
+      "SEZ",
+    ],
+    "Default tax": taxes(rows).map((x) => x.Name),
     Supply: ["Intra-state", "Inter-state"],
     Debit: accounts,
     Credit: accounts,
@@ -94,7 +106,10 @@ export function Editor({
           .split(",")
           .map((raw) => {
             const k = raw.replace("?", ""),
-              required = k === raw;
+              required =
+                k === raw ||
+                (Type === "Company profile" &&
+                  ["Address", "State"].includes(k));
             if (k === "Lines")
               return (
                 <article key={k}>
@@ -201,7 +216,11 @@ export function Editor({
             };
             return (
               <label key={k}>
-                {k}
+                {k === "Address" && Type === "Customers"
+                  ? "Billing address"
+                  : k === "Rate" && Type === "Taxes"
+                    ? "Tax rate (%)"
+                    : k}
                 {required ? " *" : ""}
                 {choices[k] ? (
                   <select {...props}>

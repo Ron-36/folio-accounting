@@ -33,6 +33,8 @@ import { useWorkspace } from "./workspace";
 import { financial, outstanding, nextRun } from "./books";
 import { allowed } from "./policy";
 import { sales, buying, forms, Row, money, month, date, seed } from "./model";
+import { InvoiceEditor } from "./invoice-editor";
+import { ready } from "./india";
 import { Editor } from "./editor";
 import { Dashboard } from "./dashboard";
 import { Button } from "./button";
@@ -45,18 +47,30 @@ const nav: [string, typeof Box, string[]?][] = [
   ["Journals", FileText],
   ["Reports", ChartNoAxesColumn],
   ["Documents", Folder],
-  ["Settings", Settings, ["Workspace", "Personal profile", "Company profile"]],
+  [
+    "Settings",
+    Settings,
+    [
+      "Workspace",
+      "Personal profile",
+      "Company profile",
+      "Taxes",
+      "Salespersons",
+    ],
+  ],
 ];
 const title = (s: string) =>
-  s === "Inventory Adjustments"
-    ? "Inventory adjustment"
-    : s.endsWith("profile")
-      ? s
-      : s === "Payments Received"
-        ? "Payment received"
-        : s === "Payments Made"
-          ? "Payment made"
-          : s.slice(0, -1);
+  s === "Taxes"
+    ? "Tax"
+    : s === "Inventory Adjustments"
+      ? "Inventory adjustment"
+      : s.endsWith("profile")
+        ? s
+        : s === "Payments Received"
+          ? "Payment received"
+          : s === "Payments Made"
+            ? "Payment made"
+            : s.slice(0, -1);
 export default function Home({
   app = null,
   prefix = "",
@@ -107,9 +121,22 @@ export default function Home({
       </main>
     );
   const profile = (Type: string) => rows.find((r) => r.Type === Type);
+  const complete = ready(rows);
+  const canWrite = complete && w.role !== "Viewer";
+  const Form = editing.Type === "Invoices" ? InvoiceEditor : Editor;
   function editor(Type: string, r?: Row) {
     show(false);
-    edit(r || (Type.endsWith("profile") && profile(Type)) || { Type });
+    edit(
+      r ||
+        (Type.endsWith("profile") && profile(Type)) ||
+        (Type === "Company profile"
+          ? {
+              Type,
+              Name: w.current?.name || "",
+              Email: profile("Personal profile")?.Email || "",
+            }
+          : { Type }),
+    );
     open("editor");
   }
   function visit(t: string) {
@@ -249,6 +276,19 @@ export default function Home({
         </header>
         <div className="body">
           {error}
+          {w.current && !complete && (
+            <div className="lockNotice">
+              Browse all modules. Add your company name, email, address and
+              state to start recording transactions.
+              {w.role === "Owner" ? (
+                <Button onClick={() => editor("Company profile")}>
+                  Complete company profile
+                </Button>
+              ) : (
+                <b>Ask the owner to finish setup.</b>
+              )}
+            </div>
+          )}
           <div className="between heading">
             <h1>{page}</h1>
             <div className="flex">
@@ -271,7 +311,7 @@ export default function Home({
                 <Button onClick={() => window.print()}>Print report</Button>
               ) : (
                 <Button
-                  disabled={w.role === "Viewer"}
+                  disabled={!canWrite}
                   onClick={() =>
                     forms[page] ? editor(page) : open("New transaction")
                   }
@@ -382,7 +422,15 @@ export default function Home({
             if (e.target === e.currentTarget) open("");
           }}
         >
-          <section role="dialog" aria-modal="true">
+          <section
+            className={
+              modal === "editor" && editing.Type === "Invoices"
+                ? "invoiceDialog"
+                : ""
+            }
+            role="dialog"
+            aria-modal="true"
+          >
             <div className="between">
               <h2>
                 {modal === "editor"
@@ -431,7 +479,7 @@ export default function Home({
                       Download PDF
                     </Button>
                     <Button
-                      disabled={!app || w.role === "Viewer"}
+                      disabled={!app || !canWrite}
                       onClick={() =>
                         attempt(async () => {
                           const email = rows.find(
@@ -464,7 +512,7 @@ export default function Home({
                         Number(editing.Run || 0),
                       )}
                     </span>
-                    {!app && (
+                    {!app && canWrite && (
                       <Button
                         onClick={() =>
                           attempt(async () => {
@@ -478,8 +526,10 @@ export default function Home({
                     )}
                   </div>
                 )}
-                <Editor
+                <Form
+                  add={w.save}
                   readonly={
+                    (!complete && !editing.Type.endsWith("profile")) ||
                     !allowed(w.role, editing.Type) ||
                     (!!editing.id && financial.includes(editing.Type))
                   }

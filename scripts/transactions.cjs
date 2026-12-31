@@ -48,6 +48,33 @@ async function main() {
   await assert.rejects(run("unrelated", data));
   await org.collection("members").doc("reader").set({ role: "Viewer" });
   await assert.rejects(run("reader", data));
+  await assert.rejects(run("test-owner", data), /company profile/);
+  const create = (row) => run("test-owner", { id, action: "save", row });
+  await assert.rejects(
+    create({ Type: "Customers", id: "client", Name: "Client" }),
+    /company profile/,
+  );
+  await create({
+    Type: "Company profile",
+    Name: "Test company",
+    Email: "owner@example.org",
+    Address: "Ahmedabad",
+    State: "Gujarat",
+  });
+  await create({
+    Type: "Customers",
+    id: "client",
+    Name: "Client",
+    State: "Maharashtra",
+  });
+  await create({
+    Type: "Items",
+    id: "item",
+    Name: "Test",
+    SKU: "A",
+    Unit: "kg",
+    Rate: "100",
+  });
   await run("test-owner", data);
   await assert.rejects(run("test-owner", data));
   const record = (await org.collection("records").doc("first").get()).data();
@@ -56,7 +83,7 @@ async function main() {
     (await org.collection("journal").doc("first").get()).data().lines.length,
     3,
   );
-  assert.equal((await org.collection("audit").get()).size, 2);
+  assert.equal((await org.collection("audit").get()).size, 5);
   assert.equal(
     invoice(record, { Name: "Test company" }).output().slice(0, 4),
     "%PDF",

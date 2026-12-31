@@ -25,7 +25,7 @@ for (const [name, engine] of Object.entries({ chromium, firefox, webkit })) {
         if (root.scrollWidth > root.clientWidth)
           issues.push("page width " + root.scrollWidth);
         for (const el of document.querySelectorAll(
-          ".cards section,.cards .between,.cards .flex,.charts section,.top,.tier,.overlay section,.gate form,.line,.heading,.table .scroll",
+          ".cards section,.cards .between,.cards .flex,.charts section,.top,.tier,.overlay section,.gate form,.docLine,.docFields,.docTotals,.line,.heading,.table .scroll",
         )) {
           if (el.scrollWidth > el.clientWidth + 1)
             issues.push(

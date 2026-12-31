@@ -28,12 +28,18 @@ const contact = "Name,Email?,Phone?,GSTIN?,Address?,Payment terms?",
   expense = "Vendor?,Date,Category,Amount,Method";
 export const forms: Record<string, string> = {
   Journals: "Date,Number,Debit,Credit,Amount,Reason",
-  Items: "Name,SKU,Unit,Rate,Cost?,Opening stock?,Tax %?",
+  Items: "Name,SKU,Unit,Rate,Cost?,Opening stock?,Tax %?,HSN/SAC?,Description?",
+  Taxes: "Name,Rate",
+  Salespersons: "Name",
   "Inventory Adjustments": "Item,Date,Quantity change,Reason",
-  Customers: contact,
+  Customers:
+    contact +
+    ",State?,Shipping address?,Place of supply?,GST treatment?,Default tax?",
   Quotes: "Customer,Number,Date,Expiry date,Supply,Lines",
   "Sales Orders": "Customer,Number,Date,Delivery date?,Supply,Lines",
-  Invoices: invoice,
+  Invoices:
+    invoice +
+    ",Terms?,Order number?,Salesperson?,Conditions?,Withholding?,Percent?,Adjustment?,Round?,File?",
   "Recurring Invoices": invoice + "," + repeat,
   "Delivery Challans": "Customer,Number,Date,Destination,Supply,Lines",
   "Payments Received": "Customer,Invoice?," + payment,
@@ -49,7 +55,7 @@ export const forms: Record<string, string> = {
   Documents: "Name,Date,File",
   "Personal profile": "Name,Email,Phone?,Job title?",
   "Company profile":
-    "Name,Email,Phone?,Address?,GSTIN?,Website?,Brand colour?,Invoice footer?,Reminders?",
+    "Name,Email,Phone?,Address?,State?,GSTIN?,Website?,Brand colour?,Invoice footer?,Reminders?",
 };
 export const categories = [
   "Operations",
@@ -79,6 +85,12 @@ export function seed() {
   function add(Type: string, data: Row) {
     rows.push({ Type, id: String(rows.length), ...data });
   }
+  add("Company profile", {
+    Name: "Studio North",
+    Address: "Ahmedabad",
+    Email: "demo@example.com",
+    State: "Gujarat",
+  });
   names.forEach((Name, i) => {
     add("Customers", { Name });
     add("Vendors", { Name: vendors[i] });

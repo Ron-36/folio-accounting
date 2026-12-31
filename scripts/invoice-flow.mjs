@@ -1,0 +1,85 @@
+import { chromium } from "playwright";
+import assert from "node:assert/strict";
+const b = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH });
+try {
+  const p = await b.newPage({
+    viewport: { width: 390, height: 844 },
+    hasTouch: true,
+  });
+  p.setDefaultTimeout(6000);
+  p.on("dialog", (d) => {
+    console.log(d.message());
+    d.dismiss();
+  });
+  const click = (name) => p.getByRole("button", { name, exact: true }).click();
+  const field = (name) =>
+    ["State *", "State", "Payment terms", "Default tax"].includes(name)
+      ? p.getByRole("combobox", { name, exact: true })
+      : p.getByLabel(name, { exact: true });
+  await p.goto("http://127.0.0.1:3000/register");
+  await field("Full name").fill("Test Owner");
+  await field("Work email").fill("owner@example.test");
+  await p.locator("[name=password]").fill("temporary-example");
+  await click("Create account");
+  await p.getByText("Complete company profile").waitFor();
+  await click("Menu");
+  await click("Sales");
+  await click("Invoices");
+  assert(await p.getByRole("button", { name: "New Invoice" }).isDisabled());
+  await click("Complete company profile");
+  await field("Name *").fill("Sample Textiles");
+  await field("Address *").fill("Ahmedabad");
+  await field("State *").selectOption("Gujarat");
+  await click("Save");
+  await click("New Invoice");
+  await field("Invoice number *").fill("TEST-01");
+  await field("customer").selectOption("__new__");
+  await field("Name *").fill("Studio North");
+  await field("Billing address").fill("Ahmedabad");
+  await field("State").selectOption("Gujarat");
+  await field("Payment terms").selectOption("Net 30");
+  await field("Default tax").selectOption("GST18 [18%]");
+  await click("Save");
+  await field("Invoice date *").fill("2026-12-31");
+  assert.equal(await field("Due date *").inputValue(), "2027-01-30");
+  await field("salesperson").selectOption("__new__");
+  await field("Name *").fill("Riya");
+  await click("Save");
+  await field("item 1").selectOption("__new__");
+  for (const [k, v] of Object.entries({
+    "Name *": "Fabric",
+    "Rate *": "500",
+    "Unit *": "m",
+    "SKU *": "FAB1",
+  }))
+    await field(k).fill(v);
+  await click("Save");
+  await p.getByLabel(/^Quantity/).fill("2");
+  assert.equal(await field("tax 1").inputValue(), "GST18 [18%]");
+  await click("Add line");
+  await field("item 2").selectOption("Fabric");
+  await field("tax 2").selectOption("__new__");
+  await field("Name *").fill("Test rate");
+  await field("Tax rate (%) *").fill("3");
+  await click("Save");
+  assert.equal(await field("tax 2").inputValue(), "Test rate");
+  assert.equal(await p.locator(".docTotals h3 b").textContent(), "₹1,695");
+  for (const width of [320, 390, 768, 1366]) {
+    await p.setViewportSize({ width, height: 850 });
+    assert(
+      await p
+        .locator(".invoiceDialog")
+        .evaluate((el) => el.scrollWidth <= el.clientWidth + 1),
+    );
+  }
+  await click("Post invoice");
+  await p.getByText("TEST-01").click();
+  const download = p.waitForEvent("download");
+  await click("Download PDF");
+  assert.equal((await download).suggestedFilename(), "invoice-TEST-01.pdf");
+  console.log(
+    "Onboarding, gate, inline creation, terms, tax, mobile layout, posting and PDF passed",
+  );
+} finally {
+  await b.close();
+}

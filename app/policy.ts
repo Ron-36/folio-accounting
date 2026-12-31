@@ -1,5 +1,13 @@
 import { Row, forms, categories } from "./model";
-import { check, tax, entries, financial, paise, outstanding } from "./books";
+import { taxes, terms, due, categoriesGST, supplyFor, ready } from "./india";
+import {
+  check,
+  invoiceTotal,
+  entries,
+  financial,
+  paise,
+  outstanding,
+} from "./books";
 export const roles = ["Owner", "Accountant", "Viewer"];
 export function plan(org: Row, now = Date.now()) {
   return Number(org.paidUntil) > now
@@ -82,6 +90,19 @@ export function validate(
         !rows.some((x) => x.Type === t && x.id !== r.id && x[k] === r[k]),
         "Duplicate " + k,
       );
+  if (t === "Taxes")
+    check(
+      paise(r.Rate) <= 10000 &&
+        !taxes(rows.filter((x) => x.id !== r.id)).some(
+          (x) => x.Name === r.Name,
+        ),
+      "Choose a unique tax name and a rate up to 100%",
+    );
+  if (t === "Customers" && r["Default tax"])
+    check(
+      taxes(rows).some((x) => x.Name === r["Default tax"]),
+      "Invalid default tax",
+    );
   if (r.File)
     check(/^data:[^,]*;base64,[a-zA-Z0-9+/=]+$/.test(r.File), "Invalid upload");
   if (r.Number)
@@ -98,6 +119,49 @@ export function validate(
       customer = rows.find(
         (x) => x.Type === "Customers" && x.Name === r.Customer,
       );
+    if (ready(rows)) {
+      check(customer && company, "Choose a saved customer");
+      if (r.Terms && r.Terms !== "Custom")
+        check(
+          terms.includes(r.Terms) && due(r.Date, r.Terms) === r["Due date"],
+          "Check payment terms",
+        );
+      if (r.Salesperson)
+        check(
+          rows.some(
+            (x) => x.Type === "Salespersons" && x.Name === r.Salesperson,
+          ),
+          "Select a salesperson",
+        );
+      const expected = supplyFor(company, customer);
+      check(
+        !expected || r.Supply === expected,
+        "Check the customer's place of supply",
+      );
+      const options = taxes(rows);
+      const lines: Row[] = JSON.parse(r.Lines);
+      for (const l of lines) {
+        const item = rows.find((x) => x.Type === "Items" && x.Name === l.Item);
+        check(item, "Choose a saved item");
+        l.Unit = item.Unit || "";
+        l.HSN = item["HSN/SAC"] || "";
+        const code = options.find((x) => x.Name === l.Code);
+        if (l.Code)
+          check(code && paise(code.Rate) === paise(l.Tax), "Check line tax");
+        else
+          check(
+            options.some((x) => paise(x.Rate) === paise(l.Tax)) ||
+              item["Tax %"] === l.Tax,
+            "Unknown tax",
+          );
+        if (categoriesGST.includes(customer["Default tax"]))
+          check(
+            l.Code === customer["Default tax"] && !paise(l.Tax),
+            "Customer tax treatment mismatch",
+          );
+      }
+      r.Lines = JSON.stringify(lines);
+    }
     if (company) r.Issuer = JSON.stringify(company);
     if (customer) r.Recipient = JSON.stringify(customer);
   }
@@ -130,7 +194,7 @@ export function validate(
       ),
       "Enter item details",
     );
-    const { gross } = tax(JSON.parse(r.Lines), r.Supply);
+    const { gross } = invoiceTotal(JSON.parse(r.Lines), r);
     check(gross > 0, "Total must be positive");
     r.Amount = String(gross / 100);
   }

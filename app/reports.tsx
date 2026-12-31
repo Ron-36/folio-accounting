@@ -20,8 +20,10 @@ export function Reports({ rows, filtered }: { rows: Row[]; filtered: Row[] }) {
     ],
     "Balance sheet": [
       ...accounts.slice(0, 5).map((a) => [a, cash(all.b[a])]),
+      ["TDS receivable", cash(all.b["TDS receivable"])],
       ["Total assets", cash(all.assets)],
       ...accounts.slice(5, 10).map((a) => [a, cash(-all.b[a])]),
+      ["TCS payable", cash(-all.b["TCS payable"])],
       ["Cumulative profit", cash(all.profit)],
       [
         "Liabilities and equity",

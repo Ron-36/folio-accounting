@@ -22,7 +22,7 @@ export default function Access({ register = false }: { register?: boolean }) {
     const fields = new FormData(event.currentTarget);
     const val = (k: string) => String(fields.get(k) || "").trim();
     const owner = val("owner"),
-      name = val("company"),
+      name = val("company") || "My company",
       email = val("email"),
       password = String(fields.get("password") || "");
     lock(true);
@@ -104,7 +104,7 @@ export default function Access({ register = false }: { register?: boolean }) {
           </h1>
           <p>
             {register
-              ? "Set up your company and try Folio for 14 days."
+              ? "Try Folio for 14 days. Add company details after registration."
               : reset
                 ? "Enter your account email to get a reset link."
                 : "Log in to your Folio workspace."}
@@ -128,11 +128,10 @@ export default function Access({ register = false }: { register?: boolean }) {
                 />
               </label>
               <label>
-                Company name
+                Company name (optional)
                 <input
                   name="company"
                   autoComplete="organization"
-                  required
                   maxLength={100}
                   placeholder="Your business name"
                 />

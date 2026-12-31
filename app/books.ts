@@ -40,6 +40,24 @@ export function tax(lines: Row[], supply = "Intra-state") {
     igst = sum("igst");
   return { base, cgst, sgst, igst, gross: base + cgst + sgst + igst };
 }
+export function invoiceTotal(lines: Row[], r: Row) {
+  const t = tax(lines, r.Supply);
+  const pct = paise(r.Percent || "0");
+  check(
+    pct <= 10000 && (!r.Withholding || ["TDS", "TCS"].includes(r.Withholding)),
+    "Invalid TDS/TCS",
+  );
+  const withheld = r.Withholding
+    ? round(t.base, pct, 10000) * (r.Withholding === "TDS" ? -1 : 1)
+    : 0;
+  const adjustment =
+    paise((r.Adjustment || "0").replace(/^-/, "")) *
+    (r.Adjustment?.startsWith("-") ? -1 : 1);
+  const before = t.gross + withheld + adjustment;
+  const rounding =
+    r.Round === "yes" ? Math.round(before / 100) * 100 - before : 0;
+  return { ...t, withheld, adjustment, rounding, gross: before + rounding };
+}
 export const accounts = [
   "Bank",
   "Receivables",
@@ -54,6 +72,8 @@ export const accounts = [
   "Sales",
   "Purchases",
   "Expenses",
+  "TDS receivable",
+  "TCS payable",
 ];
 export const financial = [
   "Invoices",
@@ -72,21 +92,21 @@ export function entries(r: Row) {
   check(amount > 0, "Amount must be greater than zero");
   let pairs: [string, number][] = [];
   if (r.Lines) {
-    const { base, cgst, sgst, igst, gross } = tax(
-      JSON.parse(r.Lines),
-      r.Supply,
-    );
+    const { base, cgst, sgst, igst, gross, withheld, adjustment, rounding } =
+      invoiceTotal(JSON.parse(r.Lines), r);
     check(gross === amount, "Total mismatch");
     const sale = ["Invoices", "Credit Notes"].includes(t),
       prefix = sale ? "Output " : "Input ",
       sign = (sale ? 1 : -1) * (t.includes("Credit") ? -1 : 1);
     pairs = [
       [sale ? "Receivables" : "Payables", gross * sign],
-      [sale ? "Sales" : "Purchases", -base * sign],
+      [sale ? "Sales" : "Purchases", -(base + adjustment + rounding) * sign],
       [prefix + "CGST", -cgst * sign],
       [prefix + "SGST", -sgst * sign],
       [prefix + "IGST", -igst * sign],
     ];
+    if (withheld)
+      pairs.push([withheld < 0 ? "TDS receivable" : "TCS payable", -withheld]);
   } else {
     const [dr, cr] =
       t === "Payments Received"
@@ -128,8 +148,8 @@ export function balances(rows: Row[]) {
     accounts.slice(start, end).reduce((s, k) => s + b[k], 0);
   return {
     b,
-    assets: sum(0, 5),
-    liabilities: -sum(5, 9),
+    assets: sum(0, 5) + b["TDS receivable"],
+    liabilities: -sum(5, 9) - b["TCS payable"],
     capital: -b.Capital,
     profit: -sum(10, 13),
   };

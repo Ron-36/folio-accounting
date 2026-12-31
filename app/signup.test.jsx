@@ -18,9 +18,9 @@ test("landing page routes to sign up, login and sample books", () => {
       path,
     );
 });
-test("company and owner are required on signup", () => {
+test("owner required, company optional at signup", () => {
   render(<Access register />);
-  expect(screen.getByLabelText("Company name").required).toBe(true);
+  expect(screen.getByLabelText(/Company name/).required).toBe(false);
   expect(screen.getByLabelText("Full name").required).toBe(true);
 });
 test("browser signup, logout, wrong password and login preserve a clean workspace", async () => {
@@ -43,6 +43,8 @@ test("browser signup, logout, wrong password and login preserve a clean workspac
   await previewLogin(email, pass);
   expect(localSession()).toBe(scope);
   render(<Console prefix={scope} />);
+  expect(screen.getByText("Complete company profile")).toBeTruthy();
+  expect(screen.getByText("New transaction").disabled).toBe(true);
   expect(screen.getByText("Example Company")).toBeTruthy();
   expect(screen.queryByText("Acme Studios")).toBeNull();
   expect(screen.getByText("No matching records")).toBeTruthy();

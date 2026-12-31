@@ -7,6 +7,7 @@ import { defineSecret } from "firebase-functions/params";
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { check, entries, occurrence, outstanding } from "../../app/books";
 import { Row } from "../../app/model";
+import { setupCheck } from "../../app/india";
 import { validate, plan } from "../../app/policy";
 import { invoice } from "../../app/invoice";
 initializeApp();
@@ -179,6 +180,7 @@ async function write(
     }
     if (candidate.Type === "Company profile")
       candidate = { ...candidate, id: "company" };
+    setupCheck(rows, candidate.Type);
     const r = validate(candidate, rows, role, remove);
     if (r.Type === "Invoices") {
       const period = new Date().toISOString().slice(0, 7);
@@ -218,6 +220,7 @@ async function deliver(
   const rows = (await org.collection("records").get()).docs.map(
     (d) => d.data() as Row,
   );
+  setupCheck(rows, "Invoices");
   const r = rows.find((x) => x.id === record && x.Type === "Invoices"),
     c = rows.find((x) => x.Type === "Company profile");
   check(r && c, "Save company profile and invoice first");

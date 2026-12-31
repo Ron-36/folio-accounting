@@ -8,6 +8,7 @@ import {
 import { getFunctions, httpsCallable } from "firebase/functions";
 import { getFirestore, collection, doc, onSnapshot } from "firebase/firestore";
 import { Row, seed, date } from "./model";
+import { setupCheck } from "./india";
 import { plan, validate } from "./policy";
 import { check, occurrence } from "./books";
 const readKey = (key: string) =>
@@ -99,11 +100,13 @@ export function useWorkspace(app: FirebaseApp | null, prefix = "") {
     details({});
     if (!current) return;
     if (!app) {
-      set(
-        (read(storage) || (id === "demo" ? seed() : [])).filter(
-          (r: Row) => r.Type !== "Personal profile",
-        ),
-      );
+      const existing: Row[] = read(storage) || (id === "demo" ? seed() : []);
+      if (id === "demo" && !existing.some((x) => x.Type === "Company profile"))
+        existing.push({
+          ...seed().find((x) => x.Type === "Company profile")!,
+          id: "company",
+        });
+      set(existing.filter((r: Row) => r.Type !== "Personal profile"));
       team(
         read(storage + "-members") || [{ email: "Demo owner", role: "Owner" }],
       );
@@ -180,6 +183,7 @@ export function useWorkspace(app: FirebaseApp | null, prefix = "") {
         getFunctions(app),
         "workspace",
       )({ id, action: remove ? "remove" : "save", row: input }));
+    setupCheck(rows, row.Type);
     const r = validate(input, rows, role, remove);
     if (r.Type === "Personal profile") {
       put("folio-personal", r);
