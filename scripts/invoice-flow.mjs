@@ -6,7 +6,7 @@ try {
     viewport: { width: 390, height: 844 },
     hasTouch: true,
   });
-  p.setDefaultTimeout(6000);
+  p.setDefaultTimeout(20000);
   p.on("dialog", (d) => {
     console.log(d.message());
     d.dismiss();
@@ -16,9 +16,10 @@ try {
     ["State *", "State", "Payment terms", "Default tax"].includes(name)
       ? p.getByRole("combobox", { name, exact: true })
       : p.getByLabel(name, { exact: true });
-  await p.goto("http://127.0.0.1:3000/register");
+  await p.goto((process.env.BASE_URL || "http://127.0.0.1:3000") + "/register");
+  await p.locator("form .cta:enabled").waitFor();
   await field("Full name").fill("Test Owner");
-  await field("Work email").fill("owner@example.test");
+  await field("Work email").fill(crypto.randomUUID() + "@example.test");
   await p.locator("[name=password]").fill("temporary-example");
   await click("Create account");
   await p.getByText("Complete company profile").waitFor();

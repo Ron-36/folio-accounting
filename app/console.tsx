@@ -478,28 +478,6 @@ export default function Home({
                     >
                       Download PDF
                     </Button>
-                    <Button
-                      disabled={!app || !canWrite}
-                      onClick={() =>
-                        attempt(async () => {
-                          const email = rows.find(
-                            (x) =>
-                              x.Type === "Customers" &&
-                              x.Name === editing.Customer,
-                          )?.Email;
-                          if (!email) throw Error("Add customer email first");
-                          if (confirm("Send invoice to " + email + "?")) {
-                            await w.call("sendInvoice", {
-                              record: editing.id,
-                              token: crypto.randomUUID(),
-                            });
-                            alert("Submitted for delivery");
-                          }
-                        })
-                      }
-                    >
-                      Email invoice
-                    </Button>
                   </div>
                 )}
                 {editing.id && editing.Type === "Recurring Invoices" && (
@@ -512,7 +490,7 @@ export default function Home({
                         Number(editing.Run || 0),
                       )}
                     </span>
-                    {!app && canWrite && (
+                    {canWrite && (
                       <Button
                         onClick={() =>
                           attempt(async () => {

@@ -44,7 +44,7 @@ export function Editor({
     Supply: ["Intra-state", "Inter-state"],
     Debit: accounts,
     Credit: accounts,
-    Reminders: ["Off", "Weekly"],
+    Reminders: ["Off"],
     Frequency: ["Weekly", "Monthly", "Quarterly", "Yearly"],
     Category: categories,
     Method: ["Bank transfer", "Cash", "Card", "UPI", "Cheque"],
@@ -110,6 +110,7 @@ export function Editor({
                 k === raw ||
                 (Type === "Company profile" &&
                   ["Address", "State"].includes(k));
+            if (k === "Reminders") return null;
             if (k === "Lines")
               return (
                 <article key={k}>

@@ -8,8 +8,9 @@
     "dev": "next dev",
     "build": "next build --webpack",
     "start": "next start",
-    "test:rules": "npm --prefix functions run build && firebase emulators:exec --only firestore --project demo-folio \"node scripts/rules.mjs && node scripts/transactions.cjs\"",
-    "test:responsive": "node scripts/responsive.mjs"
+    "test:rules": "npm --prefix functions run build && firebase emulators:exec --only auth,firestore --project demo-folio \"node scripts/rules.mjs && node scripts/transactions.cjs && node scripts/spark.cjs\"",
+    "test:responsive": "node scripts/responsive.mjs",
+    "build:hosting": "node --env-file-if-exists=.env.development.local scripts/build-hosting.mjs"
   },
   "keywords": [],
   "author": "",

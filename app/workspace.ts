@@ -5,7 +5,7 @@ import {
   onAuthStateChanged,
   sendEmailVerification,
 } from "firebase/auth";
-import { getFunctions, httpsCallable } from "firebase/functions";
+import { createCompany, changeMember, persist } from "./spark";
 import { getFirestore, collection, doc, onSnapshot } from "firebase/firestore";
 import { Row, seed, date } from "./model";
 import { setupCheck } from "./india";
@@ -31,7 +31,10 @@ export function useWorkspace(app: FirebaseApp | null, prefix = "") {
     [ready, loaded] = useState(false);
   const current = companies.find((x) => x.id === id),
     role = current?.role || "Viewer",
-    rows = person ? [person, ...records] : records;
+    revision = records.find((r) => r.id === "_revision")?.token || "",
+    rows = (person ? [person, ...records] : records).filter(
+      (r) => r.id !== "_revision",
+    );
   const storage = id === "demo" ? "folio" : "folio-" + id;
   useEffect(() => {
     if (!app) {
@@ -129,16 +132,23 @@ export function useWorkspace(app: FirebaseApp | null, prefix = "") {
     const stops = [
       watch("records", set),
       watch("members", team),
-      onSnapshot(ref, (s) => details((s.data() as Row) || {}), err),
+      onSnapshot(
+        ref,
+        (s) =>
+          details(
+            s.data()?.started
+              ? {
+                  ...s.data(),
+                  trial: String(s.data()?.started.toMillis() + 14 * 86400000),
+                }
+              : (s.data() as Row) || {},
+          ),
+        err,
+      ),
     ];
     if (role === "Owner") stops.push(watch("audit", log));
     return () => stops.forEach((stop) => stop());
   }, [id, role, uid, app]);
-  async function call(name: string, data: Row = {}) {
-    check(app, "Connect Firebase to enable this action");
-    return (await httpsCallable(getFunctions(app), name)({ id, ...data }))
-      .data as string;
-  }
   function audit(action: string, record: string) {
     const next = [
       { action, record, actor: "Demo owner", created: String(Date.now()) },
@@ -150,7 +160,7 @@ export function useWorkspace(app: FirebaseApp | null, prefix = "") {
   async function create(name: string) {
     check(name.trim(), "Enter a company name");
     if (app) {
-      const key = await call("workspace", { action: "create", name });
+      const key = await createCompany(app, name);
       select(key);
       return;
     }
@@ -165,7 +175,11 @@ export function useWorkspace(app: FirebaseApp | null, prefix = "") {
     select(item.id);
   }
   async function member(email: string, role: string) {
-    if (app) return call("workspace", { action: "member", email, role });
+    if (app) {
+      if (role !== "Remove" && !members.some((m) => m.id === email))
+        check(members.length < plan(org).seats, "Seat limit reached");
+      return changeMember(app, id, email.trim(), role);
+    }
     check(email && email !== "Demo owner", "Enter team email");
     const next = members.filter((m) => m.email !== email);
     if (role !== "Remove") {
@@ -178,13 +192,10 @@ export function useWorkspace(app: FirebaseApp | null, prefix = "") {
   }
   async function save(row: Row, remove = false) {
     const input = { ...row, id: row.id || crypto.randomUUID() };
-    if (app)
-      return void (await httpsCallable(
-        getFunctions(app),
-        "workspace",
-      )({ id, action: remove ? "remove" : "save", row: input }));
     setupCheck(rows, row.Type);
     const r = validate(input, rows, role, remove);
+    if (app && r.Type === "Personal profile")
+      return persist(app, id, r, rows, false, revision);
     if (r.Type === "Personal profile") {
       put("folio-personal", r);
       personal(r);
@@ -200,6 +211,7 @@ export function useWorkspace(app: FirebaseApp | null, prefix = "") {
         ).length < plan(org).invoices,
         "Monthly invoice limit reached",
       );
+    if (app) return persist(app, id, r, rows, remove, revision, row.template);
     const next = records.filter((x) => x.id !== r.id);
     if (!remove) next.unshift(r);
     if (r.Type === "Invoices" && row.template) {
@@ -241,7 +253,7 @@ export function useWorkspace(app: FirebaseApp | null, prefix = "") {
     save,
     create,
     member,
-    call,
+
     run,
     error,
     fail,

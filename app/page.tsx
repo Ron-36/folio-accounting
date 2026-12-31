@@ -249,7 +249,7 @@ export default function Landing() {
             ))}
           </div>
           <small>
-            After your trial, your company stays on Free unless you choose Pro.
+            After your trial, your company stays on Free. Pro is coming later.
           </small>
         </div>
       </div>

@@ -17,8 +17,7 @@ export function Admin({
   w: ReturnType<typeof useWorkspace>;
   close: () => void;
 }) {
-  const [tab, pick] = useState("Companies"),
-    [url, link] = useState("");
+  const [tab, pick] = useState("Companies");
   const tier = plan(w.org),
     demo = !w.uid;
   return (
@@ -91,19 +90,19 @@ export function Admin({
       {tab === "Team" && (
         <>
           <small>
-            {w.members.length} of {tier.seats} seats · Use the email of a
-            verified Folio account.
+            {w.members.length} of {tier.seats} seats ·{" "}
+            {demo ? "Use a test email." : "Your Folio account ID is " + w.uid}
           </small>
           {w.members.map((m) => (
-            <div key={m.email} className="between">
-              <span>{m.email}</span>
+            <div key={m.id || m.email} className="between">
+              <span>{m.id || m.email}</span>
               {w.role === "Owner" && m.role !== "Owner" ? (
                 <select
                   value={m.role}
                   onChange={(e) => {
                     const role = e.target.value;
                     if (role !== "Remove" || confirm("Revoke company access?"))
-                      attempt(() => w.member(m.email, role));
+                      attempt(() => w.member(m.id || m.email, role));
                   }}
                 >
                   <option>Viewer</option>
@@ -127,10 +126,10 @@ export function Admin({
               }}
             >
               <input
-                type="email"
+                type={demo ? "email" : "text"}
                 required
                 name="email"
-                placeholder="Team email"
+                placeholder={demo ? "Team email" : "Teammate account ID"}
               />
               <select name="role">
                 <option>Viewer</option>
@@ -160,31 +159,8 @@ export function Admin({
           </span>
           <small>
             After the 14-day trial, Free includes 5 invoices per month and one
-            seat. Pro includes 1,000 invoices per month and 10 seats. Review
-            recurring charges at Razorpay checkout.
+            seat. Paid plans are unavailable in this build.
           </small>
-          {tier.name !== "Pro" && w.role === "Owner" && (
-            <Button
-              disabled={demo}
-              onClick={() =>
-                attempt(async () => {
-                  const dest = await w.call("subscribe");
-                  if (dest === "pending")
-                    throw Error(
-                      "Checkout pending. Contact support before retrying.",
-                    );
-                  link(dest);
-                })
-              }
-            >
-              Prepare Razorpay checkout
-            </Button>
-          )}
-          {url && (
-            <a href={url} target="_blank" rel="noreferrer">
-              Open secure checkout
-            </a>
-          )}
         </>
       )}
       {tab === "Audit log" && (

@@ -1,5 +1,5 @@
 "use client";
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { Eye, EyeOff, ArrowRight, CheckCircle2 } from "lucide-react";
 import {
   getAuth,
@@ -7,11 +7,13 @@ import {
   signInWithEmailAndPassword,
   sendPasswordResetEmail,
 } from "firebase/auth";
-import { getFunctions, httpsCallable } from "firebase/functions";
+import { createCompany } from "./spark";
 import { firebase } from "./firebase";
 import { previewLogin } from "./preview";
 import { Logo } from "./logo";
 export default function Access({ register = false }: { register?: boolean }) {
+  const [ready, setReady] = useState(false);
+  useEffect(() => setReady(true), []);
   const [show, reveal] = useState(false),
     [busy, lock] = useState(false),
     [message, say] = useState(""),
@@ -44,10 +46,7 @@ export default function Access({ register = false }: { register?: boolean }) {
             created = true;
             pending(true);
           }
-          await httpsCallable(
-            getFunctions(firebase),
-            "workspace",
-          )({ action: "onboard", name, owner });
+          await createCompany(firebase, name, owner);
         } else await signInWithEmailAndPassword(auth, email, password);
       } else await previewLogin(email, password, owner, name);
       location.assign("/workspace");
@@ -94,7 +93,7 @@ export default function Access({ register = false }: { register?: boolean }) {
             </div>
           ))}
         </div>
-        <form onSubmit={submit}>
+        <form method="post" onSubmit={submit}>
           <h1>
             {register
               ? "Start your free trial"
@@ -174,7 +173,7 @@ export default function Access({ register = false }: { register?: boolean }) {
             </label>
           )}
           {message && <div role="alert">{message}</div>}
-          <button disabled={busy} className="cta">
+          <button disabled={!ready || busy} className="cta">
             {busy
               ? "Please wait…"
               : retry

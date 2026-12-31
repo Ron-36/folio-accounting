@@ -1,3 +1,28 @@
+# Folio on Spark
+
+The active configuration uses Firebase Authentication, Firestore and optional static Hosting. No Functions deployment, billing account, payment gateway or email service is required. Scheduled tasks, paid checkout and automatic invoice delivery are disabled. Users generate recurring invoices and download PDFs manually.
+
+Run `npm run test:rules` for isolated emulator checks, including blocked cross-company reads, owner registration, profile completion, posting, fresh login and membership changes. For a browser test, start the Auth and Firestore emulators with project ID demo-folio, then run the following in separate terminals.
+
+```sh
+NEXT_PUBLIC_FIREBASE_CONFIG='{"projectId":"demo-folio","apiKey":"demo-key","authDomain":"demo-folio.firebaseapp.com"}' npm run dev
+BASE_URL=http://localhost:3000 node scripts/invoice-flow.mjs
+```
+
+The development build command `npm run build:hosting` creates static files in out with the development web configuration. It performs no deployment. Run `npm run build` again before using next start.
+
+## Limits before production
+
+- This version assumes trusted bookkeepers. Rules restrict company access, require the company profile, lock posted rows and require a journal for financial entries. A modified client could submit incorrect amounts, invalid journal details or false activity descriptions. Independently validate posting, audit content and subscription quotas in a trusted backend before accepting paying customers.
+- Keep test data small. The app listens to full company collections, including attachments. Watch Firestore read and storage quotas. Verify backups and restores before accepting valuable records.
+- The new ownership and revision schema is for new workspaces. Migrate and verify existing legacy data separately. Never mix the old callable backend and direct Firestore writes on the same project.
+
+---
+
+## Archived billing-based architecture
+
+The following historical instructions describe the previous backend. They do not apply to Spark and the current firebase.json excludes Functions. Do not follow them for this version.
+
 # Deployment and recovery
 
 ## Prepare a separate staging project
