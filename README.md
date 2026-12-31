@@ -1,24 +1,35 @@
-# Folio accounting MVP
+# Folio accounting
 
-Use Node 22 or 24. Run `npm ci` and `npm run dev` in this folder. Visit http://localhost:3000. Run `npm test` for Jest and React Testing Library. Use `npm run build` then `npm start` for production.
+## Local setup
 
-Without Firebase configuration, sample records and edits stay in the browser's local storage. Use sample data only. Click a row to edit or delete. Create a customer and an item, enter an invoice, then record a payment using the same customer name and invoice number. Dashboard periods include the current calendar month. Income counts receipts. Expenses combine payments made and direct expenses. Enter each outflow once. Receivables and payables show net activity in the period excluding opening balances. Bill payments are grouped under Operations. Recurring forms store templates only. Inventory adjustments are a register only. Documents are limited to 650 KB per file and browser quotas apply.
+Use Node 22, npm and Java 21. Run these commands from the repository root.
 
-## Firebase
+```sh
+npm ci
+npm ci --prefix functions
+npm test
+npm run test:rules
+npm run build
+npm start
+```
 
-Create a Firebase web app, enable email/password authentication and provision Firestore. Put the public web configuration as one line of valid JSON in .env.local, for example
+Open http://localhost:3000. Use `npm run dev` during development. The rules suite builds the functions, starts an isolated Firestore emulator on 8787 and checks tenant boundaries and invoice posting. Expected access denials appear in its logs.
 
-    NEXT_PUBLIC_FIREBASE_CONFIG='{"apiKey":"...","authDomain":"...","projectId":"...","appId":"..."}'
+Without Firebase configuration, everything is a local demo. Each browser stores sample data and changes. Team roles are illustrative. Payments and mail are disabled. Avoid sensitive data. The demo audit trail is editable through local storage.
 
-Never include service credentials. Review firestore.rules and deploy to a dedicated project using Firebase CLI with `firebase deploy --only firestore:rules --project PROJECT_ID`. Rebuild after setting the variable. Each user owns one private workspace. Demo records are separate. Before launch test rules using two users in the emulator, enforce server-side validation and add tenant memberships.
+## Try the workflows
+
+- Click the company name or use Settings → Workspace to create or switch companies, review seats, manage the team, see subscription status or view activity. Personal profiles follow the user. Company profiles control invoice identity, brand colour, footer and reminders.
+- Add a customer with an email, then choose Sales → Invoices. Select the customer, enter the number and dates, explicitly check the supply type, and enter lines. Set GST to 18 on INR 100 to see INR 9 each of CGST and SGST locally or INR 18 IGST for interstate supply. Prices exclude tax. Net is rounded to paise per line, then each tax component is rounded separately.
+- Review before posting. Reopen a posted invoice to download its PDF. Cloud users can send it after verifying their email and saving a company profile. Previously posted PDFs use the issuer and customer details captured at posting where available. Delivery uses the current customer contact. Link payments and credits to the invoice number to reduce its balance and stop paid invoice reminders.
+- Use Journals for balanced debit and credit adjustments. Posted transactions are locked. Use credits for corrections. A manual journal adjusts accounts but does not allocate payments to documents.
+- In Reports select the journal, account ledger, profit and loss, balance sheet or GST summary. The balance sheet covers all activity through today. Other statements use the selected calendar months. Dashboard charts show cash movements and net period activity. Bills are purchases, direct expenses are cash outflows and bill payments settle payables. Do not record a direct expense again as a bill.
+- Set a start date, due date, frequency and optional end date under Recurring Invoices. In demo mode reopen the template and generate a due invoice manually. In cloud mode the daily job posts one due occurrence per template per run using the original day of month and payment terms. Weekly reminders are opt-in and use one delivery key per invoice per seven-day calendar bucket. Recurring expenses and recurring bills remain templates.
+
+## Deployment and operations
+
+See [Operations](OPERATIONS.md) for configuration, verification, limitations and recovery.
 
 ## Mobile
 
-Deploy the Next app over HTTPS. In mobile/.env set EXPO_PUBLIC_FOLIO_URL to its URL. Run `cd mobile && npm ci && npm start` and open with a compatible Expo development client. The React Native WebView shares the Next interface. Test authentication, device navigation, file handling and printing on both platforms before distribution.
-
-## Production priorities
-
-1. Define organizations, invitations, roles, subscription entitlements and audit trails. Replace name-based links with stable IDs.
-2. Post balanced journals through trusted server transactions using integer paise, idempotency keys, immutable reversals, period locks and unique document sequences. Reconcile partial payments, credits and opening balances. Validate GST jurisdiction, tax splits and rounding with an accountant.
-3. Implement scheduled recurring generation, stock movements and valuation, document storage with private access, backups and restore drills.
-4. Add emulator isolation tests, Playwright flows, device tests and invoice PDFs. Exclude e-Way Bills from this phase.
+Run `npm ci` in mobile, set EXPO_PUBLIC_FOLIO_URL in mobile/.env to your deployed HTTPS site, then run `npm start` there. The Expo WebView uses the responsive web interface. Validate checkout navigation, downloads, printing and sharing on devices before release.

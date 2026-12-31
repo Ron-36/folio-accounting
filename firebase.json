@@ -1,1 +1,19 @@
-{"firestore":{"rules":"firestore.rules"}}
+{
+  "firestore": {
+    "rules": "firestore.rules"
+  },
+  "functions": {
+    "source": "functions",
+    "predeploy": [
+      "npm --prefix functions run build"
+    ]
+  },
+  "emulators": {
+    "firestore": {
+      "port": 8787
+    },
+    "ui": {
+      "enabled": false
+    }
+  }
+}

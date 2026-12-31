@@ -1,3 +1,4 @@
+import { tax } from "./books";
 export type Row = Record<string, string>;
 export const sales = [
     "Customers",
@@ -22,31 +23,33 @@ export const sales = [
 const contact = "Name,Email?,Phone?,GSTIN?,Address?,Payment terms?",
   repeat = "Frequency,End date?",
   payment = "Date,Amount,Method,Reference?",
-  invoice = "Customer,Number,Date,Due date,Lines",
+  invoice = "Customer,Number,Date,Due date,Supply,Lines",
   bill = invoice.replace("Customer", "Vendor"),
   expense = "Vendor?,Date,Category,Amount,Method";
 export const forms: Record<string, string> = {
+  Journals: "Date,Number,Debit,Credit,Amount,Reason",
   Items: "Name,SKU,Unit,Rate,Cost?,Opening stock?,Tax %?",
   "Inventory Adjustments": "Item,Date,Quantity change,Reason",
   Customers: contact,
-  Quotes: "Customer,Number,Date,Expiry date,Lines",
-  "Sales Orders": "Customer,Number,Date,Delivery date?,Lines",
+  Quotes: "Customer,Number,Date,Expiry date,Supply,Lines",
+  "Sales Orders": "Customer,Number,Date,Delivery date?,Supply,Lines",
   Invoices: invoice,
   "Recurring Invoices": invoice + "," + repeat,
-  "Delivery Challans": "Customer,Number,Date,Destination,Lines",
+  "Delivery Challans": "Customer,Number,Date,Destination,Supply,Lines",
   "Payments Received": "Customer,Invoice?," + payment,
-  "Credit Notes": "Customer,Invoice?,Number,Date,Reason,Lines",
+  "Credit Notes": "Customer,Invoice?,Number,Date,Reason,Supply,Lines",
   Vendors: contact,
   Expenses: expense,
   "Recurring Expenses": expense + "," + repeat,
-  "Purchase Orders": "Vendor,Number,Date,Delivery date?,Lines",
+  "Purchase Orders": "Vendor,Number,Date,Delivery date?,Supply,Lines",
   Bills: bill,
   "Recurring Bills": bill + "," + repeat,
   "Payments Made": "Vendor,Bill?," + payment,
-  "Vendor Credits": "Vendor,Bill?,Number,Date,Reason,Lines",
+  "Vendor Credits": "Vendor,Bill?,Number,Date,Reason,Supply,Lines",
   Documents: "Name,Date,File",
   "Personal profile": "Name,Email,Phone?,Job title?",
-  "Company profile": "Name,Email,Phone?,Address?,GSTIN?,Website?",
+  "Company profile":
+    "Name,Email,Phone?,Address?,GSTIN?,Website?,Brand colour?,Invoice footer?,Reminders?",
 };
 export const categories = [
   "Operations",
@@ -61,12 +64,8 @@ export const month = (offset: number) =>
   new Date(new Date().getFullYear(), new Date().getMonth() + offset, 1);
 export const money = (n: number) =>
   "₹" + n.toLocaleString("en-IN", { maximumFractionDigits: 2 });
-export const total = (lines: Row[]) =>
-  lines.reduce(
-    (s, l) =>
-      s + Math.round(+l.Quantity * +l.Rate * (100 + Number(l.Tax || 0))),
-    0,
-  ) / 100;
+export const total = (lines: Row[], supply?: string) =>
+  tax(lines, supply).gross / 100;
 export function seed() {
   const names = [
       "Acme Studios",

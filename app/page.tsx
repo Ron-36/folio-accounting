@@ -32,14 +32,11 @@ import {
   signInWithEmailAndPassword,
   createUserWithEmailAndPassword,
 } from "firebase/auth";
-import {
-  getFirestore,
-  collection,
-  doc,
-  setDoc,
-  deleteDoc,
-  onSnapshot,
-} from "firebase/firestore";
+import { Admin, attempt } from "./admin";
+import { Reports } from "./reports";
+import { useWorkspace } from "./workspace";
+import { financial, outstanding, nextRun } from "./books";
+import { allowed } from "./policy";
 import { sales, buying, forms, Row, money, month, date, seed } from "./model";
 import { Editor } from "./editor";
 import { Dashboard } from "./dashboard";
@@ -53,9 +50,10 @@ const nav: [string, typeof Box, string[]?][] = [
   ["Inventory", Warehouse, ["Inventory Adjustments"]],
   ["Sales", ShoppingCart, sales],
   ["Purchases", ShoppingBag, buying],
+  ["Journals", FileText],
   ["Reports", ChartNoAxesColumn],
   ["Documents", Folder],
-  ["Settings", Settings, ["Personal profile", "Company profile"]],
+  ["Settings", Settings, ["Workspace", "Personal profile", "Company profile"]],
 ];
 const title = (s: string) =>
   s === "Inventory Adjustments"
@@ -68,16 +66,21 @@ const title = (s: string) =>
           ? "Payment made"
           : s.slice(0, -1);
 export default function Home() {
-  const [rows, setRows] = useState<Row[]>([]),
-    [uid, user] = useState(""),
-    [page, go] = useState("Dashboard"),
+  const w = useWorkspace(app),
+    { uid, rows, error, fail } = w;
+  useEffect(() => {
+    open("");
+    go("Dashboard");
+    search("");
+    show(false);
+  }, [w.id, uid]);
+  const [page, go] = useState("Dashboard"),
     [group, toggle] = useState(""),
     [menu, show] = useState(false),
     [modal, open] = useState(""),
     [editing, edit] = useState<Row>({}),
     [q, search] = useState(""),
-    [count, period] = useState(6),
-    [error, fail] = useState("");
+    [count, period] = useState(6);
   useEffect(() => {
     const keys = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
@@ -91,33 +94,7 @@ export default function Home() {
       }
     };
     window.addEventListener("keydown", keys);
-    let stop = () => {},
-      unsubscribe = () => {};
-    if (app) {
-      const db = getFirestore(app);
-      stop = onAuthStateChanged(getAuth(app), (u) => {
-        unsubscribe();
-        setRows([]);
-        user(u?.uid || "");
-        if (u)
-          unsubscribe = onSnapshot(
-            collection(db, "users", u.uid, "records"),
-            (s) =>
-              setRows(
-                s.docs
-                  .map((d) => d.data() as Row)
-                  .sort((a, b) => Number(b.created) - Number(a.created)),
-              ),
-            (e) => fail(e.message),
-          );
-      });
-    } else
-      setRows(JSON.parse(localStorage.getItem("folio") || "null") || seed());
-    return () => {
-      stop();
-      unsubscribe();
-      window.removeEventListener("keydown", keys);
-    };
+    return () => window.removeEventListener("keydown", keys);
   }, []);
   if (app && !uid)
     return (
@@ -163,6 +140,17 @@ export default function Home() {
         </section>
       </main>
     );
+  if (app && !w.current)
+    return (
+      <main className="login">
+        <section>
+          <h2>Folio workspace</h2>
+          {error}
+          {w.ready ? <Admin w={w} close={() => {}} /> : "Loading…"}
+          <button onClick={() => signOut(getAuth(app!))}>Sign out</button>
+        </section>
+      </main>
+    );
   const profile = (Type: string) => rows.find((r) => r.Type === Type);
   function editor(Type: string, r?: Row) {
     show(false);
@@ -170,6 +158,11 @@ export default function Home() {
     open("editor");
   }
   function visit(t: string) {
+    if (t === "Workspace") {
+      show(false);
+      open(t);
+      return;
+    }
     if (t.endsWith("profile")) return editor(t);
     go(t);
     show(false);
@@ -197,7 +190,9 @@ export default function Home() {
       .toLowerCase()
       .includes(q.toLowerCase());
   const company =
-      profile("Company profile")?.Name || (app ? "My company" : "Studio North"),
+      profile("Company profile")?.Name ||
+      w.current?.name ||
+      (app ? "My company" : "Studio North"),
     person =
       profile("Personal profile")?.Name || (app ? "My profile" : "Alex Morgan");
   return (
@@ -244,7 +239,7 @@ export default function Home() {
           </i>
           <span>
             {person}
-            <small>{app ? "Account owner" : "Demo workspace"}</small>
+            <small>{app ? w.role : "Demo workspace"}</small>
           </span>
           <ChevronDown />
         </button>
@@ -275,7 +270,7 @@ export default function Home() {
             <Search />
             Search anything... <kbd>⌘ K</kbd>
           </button>
-          <button onClick={() => editor("Company profile")}>
+          <button onClick={() => visit("Workspace")}>
             <Building2 />
             {company}
             <ChevronDown />
@@ -311,6 +306,7 @@ export default function Home() {
                 <Button onClick={() => window.print()}>Print report</Button>
               ) : (
                 <Button
+                  disabled={w.role === "Viewer"}
                   onClick={() =>
                     forms[page] ? editor(page) : open("New transaction")
                   }
@@ -321,6 +317,7 @@ export default function Home() {
               )}
             </div>
           </div>
+          {reports && <Reports rows={rows} filtered={filtered} />}
           {(dash || reports) && <Dashboard rows={filtered} count={count} />}
           <section className="table">
             <div className="between">
@@ -427,7 +424,9 @@ export default function Home() {
                   ? (editing.Type.endsWith("profile")
                       ? ""
                       : editing.id
-                        ? "Edit "
+                        ? financial.includes(editing.Type)
+                          ? "View "
+                          : "Edit "
                         : "New ") + title(editing.Type)
                   : modal}
               </h2>
@@ -435,33 +434,100 @@ export default function Home() {
                 <X />
               </button>
             </div>
-            {modal === "editor" ? (
-              <Editor
-                initial={editing}
-                rows={rows}
-                close={() => open("")}
-                save={async (row, remove) => {
-                  const id = row.id || crypto.randomUUID(),
-                    record = { created: String(Date.now()), ...row, id };
-                  if (app) {
-                    const ref = doc(
-                      getFirestore(app),
-                      "users",
-                      uid,
-                      "records",
-                      id,
-                    );
-                    await (remove ? deleteDoc(ref) : setDoc(ref, record));
-                  } else {
-                    const next = rows.filter((r) => r.id !== id);
-                    if (!remove) next.unshift(record);
-                    localStorage.setItem("folio", JSON.stringify(next));
-                    setRows(next);
+            {modal === "Workspace" ? (
+              <Admin w={w} close={() => open("")} />
+            ) : modal === "editor" ? (
+              <>
+                {editing.id && financial.includes(editing.Type) && (
+                  <p>
+                    Posted · Use a credit or correcting journal for changes.
+                  </p>
+                )}
+                {editing.id && editing.Type === "Invoices" && (
+                  <div className="tools flex">
+                    <b>Outstanding {money(outstanding(editing, rows) / 100)}</b>
+                    <Button
+                      variant="outline"
+                      onClick={() =>
+                        attempt(async () => {
+                          const { invoice } = await import("./invoice");
+                          invoice(
+                            editing,
+                            profile("Company profile") || { Name: company },
+                            rows.find(
+                              (x) =>
+                                x.Type === "Customers" &&
+                                x.Name === editing.Customer,
+                            ),
+                          ).save("invoice-" + editing.Number + ".pdf");
+                        })
+                      }
+                    >
+                      Download PDF
+                    </Button>
+                    <Button
+                      disabled={!app || w.role === "Viewer"}
+                      onClick={() =>
+                        attempt(async () => {
+                          const email = rows.find(
+                            (x) =>
+                              x.Type === "Customers" &&
+                              x.Name === editing.Customer,
+                          )?.Email;
+                          if (!email) throw Error("Add customer email first");
+                          if (confirm("Send invoice to " + email + "?")) {
+                            await w.call("sendInvoice", {
+                              record: editing.id,
+                              token: crypto.randomUUID(),
+                            });
+                            alert("Submitted for delivery");
+                          }
+                        })
+                      }
+                    >
+                      Email invoice
+                    </Button>
+                  </div>
+                )}
+                {editing.id && editing.Type === "Recurring Invoices" && (
+                  <div className="tools flex">
+                    <span>
+                      Next scheduled date{" "}
+                      {nextRun(
+                        editing.Date,
+                        editing.Frequency,
+                        Number(editing.Run || 0),
+                      )}
+                    </span>
+                    {!app && (
+                      <Button
+                        onClick={() =>
+                          attempt(async () => {
+                            await w.run(editing);
+                            open("");
+                          })
+                        }
+                      >
+                        Generate due invoice
+                      </Button>
+                    )}
+                  </div>
+                )}
+                <Editor
+                  readonly={
+                    !allowed(w.role, editing.Type) ||
+                    (!!editing.id && financial.includes(editing.Type))
                   }
-                  open("");
-                  search("");
-                }}
-              />
+                  initial={editing}
+                  rows={rows}
+                  close={() => open("")}
+                  save={async (row, remove) => {
+                    await w.save(row, remove);
+                    open("");
+                    search("");
+                  }}
+                />
+              </>
             ) : modal === "Search" ? (
               <>
                 <input
@@ -487,6 +553,7 @@ export default function Home() {
             ) : (
               <div className="fields">
                 {[
+                  "Journals",
                   ...sales,
                   ...buying,
                   "Items",

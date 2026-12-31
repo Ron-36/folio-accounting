@@ -10,7 +10,11 @@ test("net balances", () =>
   expect(summary(seed()).slice(2)).toEqual([288000, 144000]));
 test.each(Object.keys(forms))("%s form", (Type) => {
   render(<Editor initial={{ Type }} rows={[]} />);
-  expect(screen.getByText("Save")).toBeTruthy();
+  expect(
+    screen.getByRole("button", {
+      name: /^(Save|Post transaction|Post journal)$/,
+    }),
+  ).toBeTruthy();
 });
 test("customer submission", async () => {
   const save = jest.fn();
@@ -51,4 +55,26 @@ test("saves a customer across demo sessions", async () => {
   fireEvent.click(screen.getByText("Sales"));
   fireEvent.click(screen.getByText("Customers"));
   expect(screen.getByText("Juniper Ltd")).toBeTruthy();
+});
+test("switches companies without exposing the previous company's customers", async () => {
+  render(<Home />);
+  fireEvent.click(screen.getByText("Studio North"));
+  fireEvent.change(screen.getByPlaceholderText("New company name"), {
+    target: { value: "Isolated Ltd" },
+  });
+  await act(async () => {
+    fireEvent.click(screen.getByText("Create company"));
+  });
+  fireEvent.click(screen.getByText("Sales"));
+  fireEvent.click(screen.getByText("Customers"));
+  expect(screen.queryByText("Acme Studios")).toBeNull();
+  expect(screen.getByText("Isolated Ltd")).toBeTruthy();
+});
+test("reports can switch to GST summary", () => {
+  render(<Home />);
+  fireEvent.click(screen.getByText("Reports"));
+  fireEvent.change(screen.getByLabelText("Financial statement"), {
+    target: { value: "GST summary" },
+  });
+  expect(screen.getByText("IGST")).toBeTruthy();
 });

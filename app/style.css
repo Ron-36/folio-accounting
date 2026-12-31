@@ -650,3 +650,53 @@ article {
     overflow: visible;
   }
 }
+fieldset.fields {
+  border: 0;
+  padding: 0;
+  min-width: 0;
+}
+.admin {
+  display: grid;
+  gap: 16px;
+  overflow-wrap: anywhere;
+}
+.admin .flex,
+.tools,
+.books .flex {
+  flex-wrap: wrap;
+}
+.admin input {
+  flex: 1;
+  min-width: 145px;
+}
+.admin select,
+.books select {
+  width: auto;
+}
+.books,
+.tools {
+  margin-bottom: 20px;
+}
+.books .scroll {
+  margin-top: 16px;
+}
+.books tr:last-child {
+  font-weight: 600;
+}
+header button {
+  overflow-wrap: anywhere;
+}
+@media (max-width: 620px) {
+  header button:nth-child(3) {
+    max-width: 58%;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+  .admin .flex {
+    gap: 3px;
+  }
+  .admin button {
+    padding-inline: 7px;
+  }
+}

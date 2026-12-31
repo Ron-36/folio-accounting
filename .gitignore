@@ -4,3 +4,5 @@ node_modules
 .expo
 *.tsbuildinfo
 next-env.d.ts
+functions/lib
+*.log

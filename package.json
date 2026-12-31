@@ -7,7 +7,8 @@
     "test": "jest --runInBand",
     "dev": "next dev",
     "build": "next build --webpack",
-    "start": "next start"
+    "start": "next start",
+    "test:rules": "npm --prefix functions run build && firebase emulators:exec --only firestore --project demo-folio \"node scripts/rules.mjs && node scripts/transactions.cjs\""
   },
   "keywords": [],
   "author": "",
@@ -23,11 +24,16 @@
     "firebase": "^13.5.1",
     "jest": "^30.5.2",
     "jest-environment-jsdom": "^30.5.2",
+    "jspdf": "^4.2.1",
     "lucide-react": "^1.97.0",
     "next": "^16.5.3",
     "prettier": "^3.10.3",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "typescript": "^5.9.3"
+  },
+  "devDependencies": {
+    "@firebase/rules-unit-testing": "^6.0.0",
+    "firebase-tools": "^14.27.0"
   }
 }

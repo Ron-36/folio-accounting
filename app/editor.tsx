@@ -1,3 +1,4 @@
+import { accounts, tax, financial } from "./books";
 import { useState } from "react";
 import { Row, total, money, forms, date, categories } from "./model";
 import { Button } from "./button";
@@ -8,20 +9,30 @@ export function Editor({
   rows,
   save,
   close,
+  readonly = false,
 }: {
   initial: Row;
   rows: Row[];
   save: (r: Row, remove?: boolean) => Promise<void>;
   close: () => void;
+  readonly?: boolean;
 }) {
   const { Type } = initial;
-  const [r, set] = useState<Row>({ Date: date(), ...initial }),
+  const [r, set] = useState<Row>({
+      Date: date(),
+      Supply: "Intra-state",
+      ...initial,
+    }),
     [lines, update] = useState<Row[]>(
       JSON.parse(initial.Lines || "null") || [blank],
     ),
     [busy, lock] = useState(false);
   const list = (type: string) => rows.filter((x) => x.Type === type);
   const choices: Record<string, string[]> = {
+    Supply: ["Intra-state", "Inter-state"],
+    Debit: accounts,
+    Credit: accounts,
+    Reminders: ["Off", "Weekly"],
     Frequency: ["Weekly", "Monthly", "Quarterly", "Yearly"],
     Category: categories,
     Method: ["Bank transfer", "Cash", "Card", "UPI", "Cheque"],
@@ -54,7 +65,11 @@ export function Editor({
         throw Error("Check your dates");
       await save(
         forms[Type].includes("Lines")
-          ? { ...r, Lines: JSON.stringify(lines), Amount: String(total(lines)) }
+          ? {
+              ...r,
+              Lines: JSON.stringify(lines),
+              Amount: String(total(lines, r.Supply)),
+            }
           : r,
         remove,
       );
@@ -71,7 +86,10 @@ export function Editor({
         submit();
       }}
     >
-      <div className="fields">
+      {!readonly && financial.includes(Type) && (
+        <p>Posting locks this entry. Review the amounts before you post.</p>
+      )}
+      <fieldset className="fields" disabled={readonly}>
         {(forms[Type] + (Type.endsWith("profile") ? "" : ",Notes?"))
           .split(",")
           .map((raw) => {
@@ -137,7 +155,22 @@ export function Editor({
                     >
                       + Add line
                     </Button>
-                    <b>Total {money(total(lines))}</b>
+                    {(() => {
+                      try {
+                        const t = tax(lines, r.Supply);
+                        return (
+                          <b>
+                            {t.igst
+                              ? "IGST " + money(t.igst / 100)
+                              : "CGST + SGST " +
+                                money((t.cgst + t.sgst) / 100)}{" "}
+                            · Total {money(t.gross / 100)}
+                          </b>
+                        );
+                      } catch {
+                        return <small>Complete each line</small>;
+                      }
+                    })()}
                   </div>
                 </article>
               );
@@ -209,7 +242,7 @@ export function Editor({
                 ) : (
                   <input
                     {...props}
-                    type={type}
+                    type={k === "Brand colour" ? "color" : type}
                     step=".01"
                     min={
                       k === "Quantity change"
@@ -224,7 +257,7 @@ export function Editor({
               </label>
             );
           })}
-      </div>
+      </fieldset>
       {["Customers", "Vendors", "Items"].map((t) => (
         <datalist id={t} key={t}>
           {list(t).map((x) => (
@@ -233,7 +266,7 @@ export function Editor({
         </datalist>
       ))}
       <div className="actions flex">
-        {r.id && !Type.endsWith("profile") && (
+        {!readonly && r.id && !Type.endsWith("profile") && (
           <Button
             disabled={busy}
             variant="ghost"
@@ -246,7 +279,13 @@ export function Editor({
         <Button type="button" variant="outline" onClick={close}>
           Cancel
         </Button>
-        <Button disabled={busy}>Save</Button>
+        {!readonly && (
+          <Button disabled={busy}>
+            {financial.includes(Type)
+              ? "Post " + (Type === "Journals" ? "journal" : "transaction")
+              : "Save"}
+          </Button>
+        )}
       </div>
     </form>
   );
