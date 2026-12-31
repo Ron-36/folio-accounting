@@ -10,11 +10,14 @@ import { getFirestore, collection, doc, onSnapshot } from "firebase/firestore";
 import { Row, seed, date } from "./model";
 import { plan, validate } from "./policy";
 import { check, occurrence } from "./books";
-const read = (key: string) => JSON.parse(localStorage.getItem(key) || "null");
-const put = (key: string, value: unknown) =>
+const readKey = (key: string) =>
+  JSON.parse(localStorage.getItem(key) || "null");
+const putKey = (key: string, value: unknown) =>
   localStorage.setItem(key, JSON.stringify(value));
 const sorted = (a: Row, b: Row) => +b.created - +a.created;
-export function useWorkspace(app: FirebaseApp | null) {
+export function useWorkspace(app: FirebaseApp | null, prefix = "") {
+  const read = (key: string) => readKey(prefix + key),
+    put = (key: string, value: unknown) => putKey(prefix + key, value);
   const [uid, user] = useState(""),
     [id, select] = useState(""),
     [companies, list] = useState<Row[]>([]),
@@ -44,7 +47,9 @@ export function useWorkspace(app: FirebaseApp | null) {
       select(items[0].id);
       personal(
         read("folio-personal") ||
-          read("folio")?.find((x: Row) => x.Type === "Personal profile"),
+          (prefix ? undefined : read("folio"))?.find(
+            (x: Row) => x.Type === "Personal profile",
+          ),
       );
       loaded(true);
       return;

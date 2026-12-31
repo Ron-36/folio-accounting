@@ -1,5 +1,6 @@
 import "@fontsource-variable/inter";
 import "./style.css";
+import "./public.css";
 export const metadata = { title: "Folio | Business accounting" };
 export default function Layout({ children }: { children: React.ReactNode }) {
   return (

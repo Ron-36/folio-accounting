@@ -14,6 +14,22 @@ const run = (uid, data) =>
 async function main() {
   const db = getFirestore(),
     id = await run("test-owner", { action: "create", name: "Test company" });
+  const signup = { action: "onboard", name: "Empty Books", owner: "Asha" };
+  const company = await run("new-owner", signup);
+  assert.equal(await run("new-owner", signup), company);
+  const tenant = db.collection("companies").doc(company);
+  assert.equal(
+    (await tenant.collection("members").doc("new-owner").get()).get("role"),
+    "Owner",
+  );
+  const records = await tenant.collection("records").get();
+  assert.equal(records.size, 1);
+  assert.equal(records.docs[0].get("Name"), "Empty Books");
+  assert.equal(
+    (await db.collection("users").doc("new-owner").get()).get("Name"),
+    "Asha",
+  );
+  console.log("Owner registration, empty books and idempotent retry passed");
   const org = db.collection("companies").doc(id);
   const row = {
     id: "first",

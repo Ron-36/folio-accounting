@@ -15,7 +15,7 @@ npm start
 
 Open http://localhost:3000. Use `npm run dev` during development. The rules suite builds the functions, starts an isolated Firestore emulator on 8787 and checks tenant boundaries and invoice posting. Expected access denials appear in its logs.
 
-Without Firebase configuration, everything is a local demo. Each browser stores sample data and changes. Team roles are illustrative. Payments and mail are disabled. Avoid sensitive data. The demo audit trail is editable through local storage.
+The landing page is at /. Use /register for owner and company registration, /login for sign-in, /workspace for authenticated books and /demo for a separate sample company. Without Firebase configuration, the preview simulates accounts in browser storage. Use disposable test credentials and sample data only. The local simulation provides no security boundary. Do not deploy it for customers. Firebase mode uses Firebase Auth and the workspace callable to provision profiles and owner membership in a single Firestore batch.
 
 ## Try the workflows
 

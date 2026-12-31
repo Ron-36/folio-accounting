@@ -38,7 +38,7 @@ test("customer submission", async () => {
   );
 });
 
-import Home from "./page";
+import Home from "./console";
 test("saves a customer across demo sessions", async () => {
   const view = render(<Home />);
   fireEvent.click(screen.getByText("Sales"));

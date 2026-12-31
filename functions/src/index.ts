@@ -30,7 +30,7 @@ export const workspace = onCall(async (req) => {
   const uid = req.auth.uid,
     { id, action, email, role, name, row } = req.data;
   try {
-    if (action === "create") {
+    if (action === "create" || action === "onboard") {
       check(
         typeof name === "string" && name.trim() && name.length <= 100,
         "Enter company name",
@@ -38,6 +38,46 @@ export const workspace = onCall(async (req) => {
       const org = companies.doc(),
         batch = db.batch(),
         owner = { role: "Owner", email: req.auth.token.email || "", name };
+      if (action === "onboard") {
+        const marker = db.collection("registrations").doc(uid);
+        const prior = await marker.get();
+        if (prior.exists) return prior.get("company");
+        const email = req.auth.token.email;
+        check(
+          typeof req.data.owner === "string" &&
+            req.data.owner.trim() &&
+            req.data.owner.length <= 100 &&
+            email,
+          "Your name and email are required",
+        );
+        batch.create(marker, { company: org.id });
+        batch.create(
+          db.collection("users").doc(uid),
+          validate(
+            {
+              Type: "Personal profile",
+              id: "personal",
+              Name: req.data.owner,
+              Email: email,
+            },
+            [],
+            "Owner",
+          ),
+        );
+        batch.create(
+          org.collection("records").doc("company"),
+          validate(
+            {
+              Type: "Company profile",
+              id: "company",
+              Name: name,
+              Email: email,
+            },
+            [],
+            "Owner",
+          ),
+        );
+      }
       batch.create(org, { name, trial: Date.now() + 14 * day });
       batch.create(org.collection("members").doc(uid), owner);
       batch.create(membership(uid, org.id), owner);

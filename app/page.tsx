@@ -1,574 +1,225 @@
-"use client";
-import { useEffect, useState } from "react";
 import {
-  LayoutDashboard,
-  Box,
-  Warehouse,
-  ShoppingCart,
-  ShoppingBag,
-  ChartNoAxesColumn,
-  Folder,
-  Settings,
-  ChevronDown,
-  Plus,
-  Search,
-  Menu,
-  X,
-  CalendarDays,
   ArrowRight,
-  Building2,
-  UserRound,
-  Layers,
-  ArrowDownLeft,
   ArrowUpRight,
+  Box,
+  BookOpen,
+  ReceiptText,
   FileText,
-  LogOut,
+  Check,
+  TrendingUp,
+  Play,
+  Layers,
+  ChevronDown,
 } from "lucide-react";
-import { initializeApp } from "firebase/app";
-import {
-  getAuth,
-  onAuthStateChanged,
-  signOut,
-  signInWithEmailAndPassword,
-  createUserWithEmailAndPassword,
-} from "firebase/auth";
-import { Admin, attempt } from "./admin";
-import { Reports } from "./reports";
-import { useWorkspace } from "./workspace";
-import { financial, outstanding, nextRun } from "./books";
-import { allowed } from "./policy";
-import { sales, buying, forms, Row, money, month, date, seed } from "./model";
-import { Editor } from "./editor";
-import { Dashboard } from "./dashboard";
-import { Button } from "./button";
-const app = process.env.NEXT_PUBLIC_FIREBASE_CONFIG
-  ? initializeApp(JSON.parse(process.env.NEXT_PUBLIC_FIREBASE_CONFIG))
-  : null;
-const nav: [string, typeof Box, string[]?][] = [
-  ["Dashboard", LayoutDashboard],
-  ["Items", Box],
-  ["Inventory", Warehouse, ["Inventory Adjustments"]],
-  ["Sales", ShoppingCart, sales],
-  ["Purchases", ShoppingBag, buying],
-  ["Journals", FileText],
-  ["Reports", ChartNoAxesColumn],
-  ["Documents", Folder],
-  ["Settings", Settings, ["Workspace", "Personal profile", "Company profile"]],
-];
-const title = (s: string) =>
-  s === "Inventory Adjustments"
-    ? "Inventory adjustment"
-    : s.endsWith("profile")
-      ? s
-      : s === "Payments Received"
-        ? "Payment received"
-        : s === "Payments Made"
-          ? "Payment made"
-          : s.slice(0, -1);
-export default function Home() {
-  const w = useWorkspace(app),
-    { uid, rows, error, fail } = w;
-  useEffect(() => {
-    open("");
-    go("Dashboard");
-    search("");
-    show(false);
-  }, [w.id, uid]);
-  const [page, go] = useState("Dashboard"),
-    [group, toggle] = useState(""),
-    [menu, show] = useState(false),
-    [modal, open] = useState(""),
-    [editing, edit] = useState<Row>({}),
-    [q, search] = useState(""),
-    [count, period] = useState(6);
-  useEffect(() => {
-    const keys = (e: KeyboardEvent) => {
-      if (e.key === "Escape") {
-        open("");
-        show(false);
-      }
-      if ((e.metaKey || e.ctrlKey) && e.key === "k") {
-        e.preventDefault();
-        open("Search");
-        search("");
-      }
-    };
-    window.addEventListener("keydown", keys);
-    return () => window.removeEventListener("keydown", keys);
-  }, []);
-  if (app && !uid)
-    return (
-      <main className="login">
-        <section>
-          <h2>Folio</h2>
-          <form
-            onSubmit={async (e) => {
-              e.preventDefault();
-              const data = new FormData(e.currentTarget),
-                signup =
-                  (e.nativeEvent as SubmitEvent).submitter?.id === "register";
-              try {
-                fail("");
-                await (
-                  signup
-                    ? createUserWithEmailAndPassword
-                    : signInWithEmailAndPassword
-                )(
-                  getAuth(app!),
-                  String(data.get("email")),
-                  String(data.get("password")),
-                );
-              } catch (err) {
-                fail(String(err));
-              }
-            }}
-          >
-            <label>
-              Email
-              <input type="email" name="email" required />
-            </label>
-            <label>
-              Password
-              <input type="password" name="password" required minLength={6} />
-            </label>
-            {error}
-            <Button>Sign in</Button>{" "}
-            <Button variant="outline" id="register">
-              Create account
-            </Button>
-          </form>
-        </section>
-      </main>
-    );
-  if (app && !w.current)
-    return (
-      <main className="login">
-        <section>
-          <h2>Folio workspace</h2>
-          {error}
-          {w.ready ? <Admin w={w} close={() => {}} /> : "Loading…"}
-          <button onClick={() => signOut(getAuth(app!))}>Sign out</button>
-        </section>
-      </main>
-    );
-  const profile = (Type: string) => rows.find((r) => r.Type === Type);
-  function editor(Type: string, r?: Row) {
-    show(false);
-    edit(r || (Type.endsWith("profile") && profile(Type)) || { Type });
-    open("editor");
-  }
-  function visit(t: string) {
-    if (t === "Workspace") {
-      show(false);
-      open(t);
-      return;
-    }
-    if (t.endsWith("profile")) return editor(t);
-    go(t);
-    show(false);
-    search("");
-    open("");
-  }
-  const dash = page === "Dashboard",
-    reports = page === "Reports",
-    filtered = rows.filter(
-      (r) => r.Date >= date(month(1 - count)) && r.Date <= date(),
-    ),
-    transactions = filtered
-      .filter((r) => r.Amount && !r.Type.startsWith("Recurring"))
-      .sort((a, b) => b.Date.localeCompare(a.Date));
-  const visible = dash
-    ? transactions.slice(0, 6)
-    : reports
-      ? transactions
-      : page === "Transactions"
-        ? transactions
-        : rows.filter((r) => r.Type === page);
-  const match = (r: Row) =>
-    [r.Name, r.Customer, r.Vendor, r.Item, r.Number, r.Type, r.Reference]
-      .join(" ")
-      .toLowerCase()
-      .includes(q.toLowerCase());
-  const company =
-      profile("Company profile")?.Name ||
-      w.current?.name ||
-      (app ? "My company" : "Studio North"),
-    person =
-      profile("Personal profile")?.Name || (app ? "My profile" : "Alex Morgan");
+import { Logo } from "./logo";
+const tools = [
+  [
+    FileText,
+    "Invoicing",
+    "Create branded GST invoices, download PDFs and track payments.",
+    "/demo",
+  ],
+  [
+    ReceiptText,
+    "Billing",
+    "Record vendor bills, expenses and payments in one place.",
+    "/demo",
+  ],
+  [
+    Box,
+    "Inventory",
+    "Organise items, set opening stock and record inventory adjustments.",
+    "/demo",
+  ],
+  [
+    BookOpen,
+    "Accounting",
+    "Review your ledgers, profit and loss, balance sheet and GST summary.",
+    "/demo",
+  ],
+] as const;
+function Illustration() {
   return (
-    <>
-      {menu && <div className="shade" onClick={() => show(false)} />}
-      <aside className={menu ? "shown" : ""}>
-        <div className="brand flex">
-          <i>
-            <Layers />
-          </i>
-          Folio
-        </div>
-        <nav>
-          {nav.map(([t, Icon, sub]) => (
-            <div key={t}>
-              <button
-                className={page === t || sub?.includes(page) ? "active" : ""}
-                onClick={() => (sub ? toggle(group === t ? "" : t) : visit(t))}
-              >
-                <Icon />
-                {t}
-                {sub && <ChevronDown className={group === t ? "flip" : ""} />}
-              </button>
-              {group === t &&
-                sub?.map((name) => (
-                  <button
-                    key={name}
-                    className={"sub " + (name === page ? "active" : "")}
-                    onClick={() => visit(name)}
-                  >
-                    {name}
-                  </button>
-                ))}
-            </div>
-          ))}
-        </nav>
-        <button className="person" onClick={() => editor("Personal profile")}>
-          <i className="avatar">
-            {person
-              .split(" ")
-              .map((s) => s[0])
-              .join("")
-              .slice(0, 2)}
-          </i>
-          <span>
-            {person}
-            <small>{app ? w.role : "Demo workspace"}</small>
+    <div
+      className="scene"
+      aria-label="Example paid invoice and income chart"
+      role="img"
+    >
+      <div className="orb" />
+      <div className="orbit" />
+      <svg className="spark" viewBox="0 0 90 90">
+        <path
+          d="M45 0Q47 43 90 45Q47 47 45 90Q43 47 0 45Q43 43 45 0"
+          fill="#ffe18b"
+        />
+      </svg>
+      <div className="sheet">
+        <div className="between">
+          <span className="mini">
+            <Layers /> Folio
           </span>
-          <ChevronDown />
-        </button>
-        {app && (
-          <button
-            onClick={() => {
-              open("");
-              signOut(getAuth(app!));
-            }}
-          >
-            <LogOut />
-            Sign out
-          </button>
-        )}
-      </aside>
-      <main>
-        <header className="between">
-          <button className="hamb" onClick={() => show(true)} aria-label="Menu">
-            <Menu />
-          </button>
-          <button
-            className="search"
-            onClick={() => {
-              search("");
-              open("Search");
-            }}
-          >
-            <Search />
-            Search anything... <kbd>⌘ K</kbd>
-          </button>
-          <button onClick={() => visit("Workspace")}>
-            <Building2 />
-            {company}
-            <ChevronDown />
-          </button>
-          <button
-            aria-label="Personal profile"
-            onClick={() => editor("Personal profile")}
-          >
-            <UserRound />
-          </button>
-        </header>
-        <div className="body">
-          {error}
-          <div className="between heading">
-            <h1>{page}</h1>
-            <div className="flex">
-              {(dash || reports || page === "Transactions") && (
-                <label className="period flex">
-                  <CalendarDays />
-                  <select
-                    value={count}
-                    onChange={(e) => period(+e.target.value)}
-                  >
-                    {[3, 6, 12].map((n) => (
-                      <option key={n} value={n}>
-                        Last {n} months
-                      </option>
-                    ))}
-                  </select>
-                </label>
-              )}
-              {reports ? (
-                <Button onClick={() => window.print()}>Print report</Button>
-              ) : (
-                <Button
-                  disabled={w.role === "Viewer"}
-                  onClick={() =>
-                    forms[page] ? editor(page) : open("New transaction")
-                  }
-                >
-                  <Plus />
-                  New {forms[page] ? title(page) : "transaction"}
-                </Button>
-              )}
-            </div>
+          <span className="paid">
+            <Check /> Paid
+          </span>
+        </div>
+        <div className="invoiceHead">
+          Invoice <span>#INV-1042</span>
+        </div>
+        <div className="billto">Billed to</div>
+        <b>Studio North</b>
+        <div className="sample">
+          <div>
+            <span>Design services</span>₹40,000
           </div>
-          {reports && <Reports rows={rows} filtered={filtered} />}
-          {(dash || reports) && <Dashboard rows={filtered} count={count} />}
-          <section className="table">
-            <div className="between">
-              <h3>
-                {dash
-                  ? "Recent transactions"
-                  : reports
-                    ? "Transaction report"
-                    : page + " (" + visible.length + ")"}
-              </h3>
-              {dash ? (
-                <button className="link" onClick={() => visit("Transactions")}>
-                  View all <ArrowRight />
-                </button>
-              ) : (
-                <input
-                  placeholder="Filter records"
-                  value={q}
-                  onChange={(e) => search(e.target.value)}
-                />
-              )}
-            </div>
-            <div className="scroll">
-              <table>
-                <thead>
-                  <tr>
-                    {["Name", "Type", "Date", "Reference", "Amount"].map(
-                      (s) => (
-                        <th key={s}>{s}</th>
-                      ),
-                    )}
-                  </tr>
-                </thead>
-                <tbody>
-                  {visible
-                    .filter((r) => dash || match(r))
-                    .map((r) => {
-                      const Icon =
-                        r.Type === "Payments Received"
-                          ? ArrowDownLeft
-                          : ["Expenses", "Payments Made"].includes(r.Type)
-                            ? ArrowUpRight
-                            : FileText;
-                      return (
-                        <tr key={r.id} onClick={() => editor(r.Type, r)}>
-                          <td>
-                            <button>
-                              <i
-                                className={
-                                  Icon === ArrowUpRight
-                                    ? "purple"
-                                    : Icon === FileText
-                                      ? "blue"
-                                      : ""
-                                }
-                              >
-                                <Icon />
-                              </i>
-                              {r.Name ||
-                                r.Customer ||
-                                r.Vendor ||
-                                r.Item ||
-                                r.Category}
-                            </button>
-                          </td>
-                          <td>{title(r.Type)}</td>
-                          <td>{r.Date || "—"}</td>
-                          <td>
-                            {r.Number ||
-                              r.Reference ||
-                              r.Bill ||
-                              r.Invoice ||
-                              r.SKU ||
-                              r.Email ||
-                              r.Reason ||
-                              "—"}
-                          </td>
-                          <td>
-                            {r.Amount || r.Rate
-                              ? money(+(r.Amount || r.Rate))
-                              : r["Quantity change"] || "—"}
-                          </td>
-                        </tr>
-                      );
-                    })}
-                </tbody>
-              </table>
-            </div>
-            {!visible.some(match) && <p>No matching records</p>}
-          </section>
+          <div>
+            <span>GST (18%)</span>₹7,200
+          </div>
         </div>
-      </main>
-      {modal && (
-        <div
-          className="shade overlay"
-          onMouseDown={(e) => {
-            if (e.target === e.currentTarget) open("");
-          }}
-        >
-          <section role="dialog" aria-modal="true">
-            <div className="between">
-              <h2>
-                {modal === "editor"
-                  ? (editing.Type.endsWith("profile")
-                      ? ""
-                      : editing.id
-                        ? financial.includes(editing.Type)
-                          ? "View "
-                          : "Edit "
-                        : "New ") + title(editing.Type)
-                  : modal}
-              </h2>
-              <button aria-label="Close" onClick={() => open("")}>
-                <X />
-              </button>
-            </div>
-            {modal === "Workspace" ? (
-              <Admin w={w} close={() => open("")} />
-            ) : modal === "editor" ? (
-              <>
-                {editing.id && financial.includes(editing.Type) && (
-                  <p>
-                    Posted · Use a credit or correcting journal for changes.
-                  </p>
-                )}
-                {editing.id && editing.Type === "Invoices" && (
-                  <div className="tools flex">
-                    <b>Outstanding {money(outstanding(editing, rows) / 100)}</b>
-                    <Button
-                      variant="outline"
-                      onClick={() =>
-                        attempt(async () => {
-                          const { invoice } = await import("./invoice");
-                          invoice(
-                            editing,
-                            profile("Company profile") || { Name: company },
-                            rows.find(
-                              (x) =>
-                                x.Type === "Customers" &&
-                                x.Name === editing.Customer,
-                            ),
-                          ).save("invoice-" + editing.Number + ".pdf");
-                        })
-                      }
-                    >
-                      Download PDF
-                    </Button>
-                    <Button
-                      disabled={!app || w.role === "Viewer"}
-                      onClick={() =>
-                        attempt(async () => {
-                          const email = rows.find(
-                            (x) =>
-                              x.Type === "Customers" &&
-                              x.Name === editing.Customer,
-                          )?.Email;
-                          if (!email) throw Error("Add customer email first");
-                          if (confirm("Send invoice to " + email + "?")) {
-                            await w.call("sendInvoice", {
-                              record: editing.id,
-                              token: crypto.randomUUID(),
-                            });
-                            alert("Submitted for delivery");
-                          }
-                        })
-                      }
-                    >
-                      Email invoice
-                    </Button>
-                  </div>
-                )}
-                {editing.id && editing.Type === "Recurring Invoices" && (
-                  <div className="tools flex">
-                    <span>
-                      Next scheduled date{" "}
-                      {nextRun(
-                        editing.Date,
-                        editing.Frequency,
-                        Number(editing.Run || 0),
-                      )}
-                    </span>
-                    {!app && (
-                      <Button
-                        onClick={() =>
-                          attempt(async () => {
-                            await w.run(editing);
-                            open("");
-                          })
-                        }
-                      >
-                        Generate due invoice
-                      </Button>
-                    )}
-                  </div>
-                )}
-                <Editor
-                  readonly={
-                    !allowed(w.role, editing.Type) ||
-                    (!!editing.id && financial.includes(editing.Type))
-                  }
-                  initial={editing}
-                  rows={rows}
-                  close={() => open("")}
-                  save={async (row, remove) => {
-                    await w.save(row, remove);
-                    open("");
-                    search("");
-                  }}
-                />
-              </>
-            ) : modal === "Search" ? (
-              <>
-                <input
-                  autoFocus
-                  placeholder="Search modules and records"
-                  value={q}
-                  onChange={(e) => search(e.target.value)}
-                />
-                {Object.keys(forms)
-                  .filter((t) => t.toLowerCase().includes(q.toLowerCase()))
-                  .map((t) => (
-                    <button key={t} onClick={() => visit(t)}>
-                      {t}
-                    </button>
-                  ))}
-                {rows.filter(match).map((r) => (
-                  <button key={r.id} onClick={() => editor(r.Type, r)}>
-                    {r.Type} · {r.Name || r.Customer || r.Vendor || r.Item}{" "}
-                    {r.Number}
-                  </button>
-                ))}
-              </>
-            ) : (
-              <div className="fields">
-                {[
-                  "Journals",
-                  ...sales,
-                  ...buying,
-                  "Items",
-                  "Inventory Adjustments",
-                  "Documents",
-                ].map((t) => (
-                  <Button variant="outline" key={t} onClick={() => editor(t)}>
-                    {title(t)}
-                  </Button>
-                ))}
+        <div className="between sum">
+          Total<span>₹47,200</span>
+        </div>
+      </div>
+      <div className="graph">
+        <div className="between">
+          Total income
+          <TrendingUp />
+        </div>
+        <b>₹3,85,000</b>
+        <svg viewBox="0 0 206 65">
+          <defs>
+            <linearGradient id="fade" x2="0" y2="1">
+              <stop stopColor="#16ae80" stopOpacity=".35" />
+              <stop offset="1" stopColor="#16ae80" stopOpacity="0" />
+            </linearGradient>
+          </defs>
+          <path
+            id="curve"
+            d="M1 58 C14 54 14 35 29 37 S50 57 66 39 S85 17 99 25 S117 42 132 31 S147 7 165 16 S182 22 201 5"
+            stroke="#07976b"
+            strokeWidth="3"
+            fill="none"
+          />
+          <path
+            d="M1 58 C14 54 14 35 29 37 S50 57 66 39 S85 17 99 25 S117 42 132 31 S147 7 165 16 S182 22 201 5V65H1Z"
+            fill="url(#fade)"
+          />
+          <circle cx="201" cy="5" r="4" fill="#07976b" />
+        </svg>
+      </div>
+      <div className="received">
+        <span>
+          <Check />
+        </span>
+        <div>
+          Payment received<b>₹47,200</b>
+        </div>
+      </div>
+    </div>
+  );
+}
+export default function Landing() {
+  return (
+    <div className="public">
+      <div className="top">
+        <Logo />
+        <div className="links">
+          <a href="#features">Features</a>
+          <a href="#plans">Plans</a>
+          <a href="#faq">FAQs</a>
+        </div>
+        <div className="links">
+          <a href="/login">Log in</a>
+          <a className="cta" href="/register">
+            Get started <ArrowRight />
+          </a>
+        </div>
+      </div>
+      <div className="hero">
+        <div>
+          <div className="overline">
+            <span /> SMALL BUSINESS ACCOUNTING
+          </div>
+          <h1>
+            Your business,
+            <br />
+            <em>in balance.</em>
+          </h1>
+          <p>
+            Send GST invoices, track bills and manage inventory with accounting
+            software built for Indian businesses.
+          </p>
+          <div className="heroLinks">
+            <a className="cta" href="/register">
+              Start free trial <ArrowRight />
+            </a>
+            <a className="cta light" href="/demo">
+              <Play /> Explore demo
+            </a>
+          </div>
+          <small>14 days free · No credit card required</small>
+        </div>
+        <Illustration />
+      </div>
+      <div className="toolsBand" id="features">
+        <div className="wide">
+          <h2>One workspace for your daily books</h2>
+          <div className="featureGrid">
+            {tools.map(([Icon, name, desc]) => (
+              <div key={name}>
+                <span>
+                  <Icon />
+                </span>
+                <h3>{name}</h3>
+                <p>{desc}</p>
               </div>
-            )}
-          </section>
+            ))}
+          </div>
         </div>
-      )}
-    </>
+      </div>
+      <div className="wide info" id="plans">
+        <div>
+          <h2>Start free. Grow at your pace.</h2>
+          <p>
+            Your trial includes five seats and 100 invoices per month. After 14
+            days, stay on Free with one seat and five monthly invoices, or
+            upgrade to Pro for ten seats and 1,000 monthly invoices.
+          </p>
+          <a className="cta" href="/register">
+            Create your account <ArrowRight />
+          </a>
+        </div>
+        <div id="faq">
+          <h2>Common questions</h2>
+          {[
+            [
+              "Can I use Folio on my phone?",
+              "Yes. Open Folio in your mobile browser to manage your business on the go.",
+            ],
+            [
+              "Can I manage multiple companies?",
+              "Yes. Select the company name in your dashboard to create or switch workspaces. Each company has separate books.",
+            ],
+            [
+              "How can I try it first?",
+              "Choose Explore demo for sample records. Registering creates a separate workspace with empty books.",
+            ],
+          ].map(([q, a]) => (
+            <details key={q}>
+              <summary>
+                {q}
+                <ChevronDown />
+              </summary>
+              <p>{a}</p>
+            </details>
+          ))}
+        </div>
+      </div>
+      <footer className="wide between">
+        <Logo />
+        <a href="/login">
+          Log in <ArrowUpRight />
+        </a>
+      </footer>
+    </div>
   );
 }
