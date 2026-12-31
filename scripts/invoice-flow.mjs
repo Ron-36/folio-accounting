@@ -78,6 +78,11 @@ try {
   const download = p.waitForEvent("download");
   await click("Download PDF");
   assert.equal((await download).suggestedFilename(), "invoice-TEST-01.pdf");
+  await click("Mark as Sent");
+  await click("Void invoice");
+  await field("Reason for cancellation").fill("Test cancellation");
+  await click("Confirm cancellation");
+  await p.locator(".invoiceView").getByText("Void", { exact: true }).waitFor();
   console.log(
     "Onboarding, gate, inline creation, terms, tax, mobile layout, posting and PDF passed",
   );

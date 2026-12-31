@@ -1,0 +1,58 @@
+import { chromium } from "playwright";
+import { readFile } from "node:fs/promises";
+import assert from "node:assert/strict";
+const b = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH });
+const p = await b.newPage({ viewport: { width: 1366, height: 850 } });
+p.setDefaultTimeout(4000);
+const click = (name) => p.getByRole("button", { name, exact: true }).click();
+const alert = [];
+p.on("dialog", async (d) => {
+  alert.push(d.message());
+  await d.dismiss();
+});
+try {
+  await p.goto("http://127.0.0.1:3000/demo");
+  await click("Sales");
+  await click("Invoices");
+  await p.locator(".invoiceRow").first().waitFor();
+  async function sizes(selector) {
+    for (const width of [320, 375, 480, 768, 1024, 1150, 1151, 1366]) {
+      await p.setViewportSize({ width, height: 820 });
+      assert(
+        await p
+          .locator(selector)
+          .evaluate((el) => el.scrollWidth <= el.clientWidth + 1),
+        selector + width,
+      );
+    }
+  }
+  await sizes(".invoiceList");
+  await click("INV-1054");
+  await sizes(".invoiceDialog");
+  await click("Send Invoice");
+  await p.getByLabel("Customer email").waitFor();
+  await p.getByLabel("Customer email").fill("buyer@example.test");
+  const event = p.waitForEvent("download");
+  await click("Download email with PDF");
+  const mime = await readFile(await (await event).path(), "utf8");
+  assert(mime.includes("To: buyer@example.test") && mime.includes("JVBER"));
+  await click("Cancel");
+  await click("Mark as Sent");
+  await p.getByText(/Marked sent/).waitFor();
+  await click("Record payment");
+  await click("Post transaction");
+  await p
+    .locator(".invoiceRow")
+    .filter({ hasText: "INV-1054" })
+    .getByText("Paid", { exact: true })
+    .waitFor();
+  assert.deepEqual(alert, []);
+  console.log(
+    "Invoice layouts, mail cancellation, sent confirmation and payment passed",
+  );
+} catch (e) {
+  console.log(alert, (await p.locator("body").innerText()).slice(-370));
+  throw e;
+} finally {
+  await b.close();
+}

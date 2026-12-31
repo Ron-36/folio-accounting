@@ -45,3 +45,4 @@ jobs:
           npm run test:responsive
           node scripts/invoice-flow.mjs
           node scripts/purchases.mjs
+          node scripts/status.mjs

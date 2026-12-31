@@ -178,7 +178,10 @@ export function entries(r: Row) {
       if (withheld)
         pairs.push([withheld < 0 ? "TDS payable" : "TCS receivable", withheld]);
     } else if (withheld)
-      pairs.push([withheld < 0 ? "TDS receivable" : "TCS payable", -withheld]);
+      pairs.push([
+        withheld < 0 ? "TDS receivable" : "TCS payable",
+        -withheld * sign,
+      ]);
   } else {
     const [dr, cr] =
       t === "Payments Received"

@@ -30,10 +30,11 @@ import { leave } from "./preview";
 import { Admin, attempt } from "./admin";
 import { Reports } from "./reports";
 import { useWorkspace } from "./workspace";
-import { financial, outstanding, nextRun } from "./books";
+import { financial, nextRun } from "./books";
 import { allowed } from "./policy";
 import { sales, buying, forms, Row, money, month, date, seed } from "./model";
 import { PurchaseEditor } from "./purchase-editor";
+import { InvoiceList, InvoiceView } from "./invoice-list";
 import { InvoiceEditor } from "./invoice-editor";
 import { ready } from "./india";
 import { Editor } from "./editor";
@@ -175,7 +176,16 @@ export default function Home({
         ? transactions
         : rows.filter((r) => r.Type === page);
   const match = (r: Row) =>
-    [r.Name, r.Customer, r.Vendor, r.Item, r.Number, r.Type, r.Reference]
+    [
+      r.Name,
+      r.Customer,
+      r.Vendor,
+      r.Item,
+      r.Number,
+      r["Order number"],
+      r.Type,
+      r.Reference,
+    ]
       .join(" ")
       .toLowerCase()
       .includes(q.toLowerCase());
@@ -353,73 +363,83 @@ export default function Home({
                 />
               )}
             </div>
-            <div className="scroll">
-              <table>
-                <thead>
-                  <tr>
-                    {["Name", "Type", "Date", "Reference", "Amount"].map(
-                      (s) => (
-                        <th key={s}>{s}</th>
-                      ),
-                    )}
-                  </tr>
-                </thead>
-                <tbody>
-                  {visible
-                    .filter((r) => dash || match(r))
-                    .map((r) => {
-                      const Icon =
-                        r.Type === "Payments Received"
-                          ? ArrowDownLeft
-                          : ["Expenses", "Payments Made"].includes(r.Type)
-                            ? ArrowUpRight
-                            : FileText;
-                      return (
-                        <tr key={r.id} onClick={() => editor(r.Type, r)}>
-                          <td>
-                            <button>
-                              <i
-                                className={
-                                  Icon === ArrowUpRight
-                                    ? "purple"
-                                    : Icon === FileText
-                                      ? "blue"
-                                      : ""
-                                }
-                              >
-                                <Icon />
-                              </i>
-                              {r.Name ||
-                                r.Customer ||
-                                r.Vendor ||
-                                r.Item ||
-                                r.Category}
-                            </button>
-                          </td>
-                          <td>{title(r.Type)}</td>
-                          <td>{r.Date || "—"}</td>
-                          <td>
-                            {r.Number ||
-                              r.Reference ||
-                              r.Bill ||
-                              r.Invoice ||
-                              r.SKU ||
-                              r.Email ||
-                              r.Reason ||
-                              "—"}
-                          </td>
-                          <td>
-                            {r.Amount || r.Rate
-                              ? money(+(r.Amount || r.Rate))
-                              : r["Quantity change"] || "—"}
-                          </td>
-                        </tr>
-                      );
-                    })}
-                </tbody>
-              </table>
-            </div>
-            {!visible.some(match) && <p>No matching records</p>}
+            {page === "Invoices" ? (
+              <InvoiceList
+                rows={rows}
+                items={visible.filter(match)}
+                view={(r) => editor("Invoices", r)}
+              />
+            ) : (
+              <>
+                <div className="scroll">
+                  <table>
+                    <thead>
+                      <tr>
+                        {["Name", "Type", "Date", "Reference", "Amount"].map(
+                          (s) => (
+                            <th key={s}>{s}</th>
+                          ),
+                        )}
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {visible
+                        .filter((r) => dash || match(r))
+                        .map((r) => {
+                          const Icon =
+                            r.Type === "Payments Received"
+                              ? ArrowDownLeft
+                              : ["Expenses", "Payments Made"].includes(r.Type)
+                                ? ArrowUpRight
+                                : FileText;
+                          return (
+                            <tr key={r.id} onClick={() => editor(r.Type, r)}>
+                              <td>
+                                <button>
+                                  <i
+                                    className={
+                                      Icon === ArrowUpRight
+                                        ? "purple"
+                                        : Icon === FileText
+                                          ? "blue"
+                                          : ""
+                                    }
+                                  >
+                                    <Icon />
+                                  </i>
+                                  {r.Name ||
+                                    r.Customer ||
+                                    r.Vendor ||
+                                    r.Item ||
+                                    r.Category}
+                                </button>
+                              </td>
+                              <td>{title(r.Type)}</td>
+                              <td>{r.Date || "—"}</td>
+                              <td>
+                                {r.Number ||
+                                  r.Reference ||
+                                  r.Bill ||
+                                  r.Invoice ||
+                                  r.SKU ||
+                                  r.Email ||
+                                  r.Reason ||
+                                  "—"}
+                              </td>
+                              <td>
+                                {r.Amount || r.Rate
+                                  ? money(+(r.Amount || r.Rate))
+                                  : r["Quantity change"] || "—"}
+                              </td>
+                            </tr>
+                          );
+                        })}
+                    </tbody>
+                  </table>
+                </div>
+                {!visible.some(match) && <p>No matching records</p>}
+              </>
+            )}
           </section>
         </div>
       </main>
@@ -458,36 +478,22 @@ export default function Home({
             </div>
             {modal === "Workspace" ? (
               <Admin w={w} close={() => open("")} />
+            ) : modal === "editor" &&
+              editing.Type === "Invoices" &&
+              editing.id ? (
+              <InvoiceView
+                r={editing}
+                rows={rows}
+                canWrite={canWrite}
+                save={w.save}
+                pay={(r) => editor(r.Type, r)}
+              />
             ) : modal === "editor" ? (
               <>
                 {editing.id && financial.includes(editing.Type) && (
                   <p>
                     Posted · Use a credit or correcting journal for changes.
                   </p>
-                )}
-                {editing.id && editing.Type === "Invoices" && (
-                  <div className="tools flex">
-                    <b>Outstanding {money(outstanding(editing, rows) / 100)}</b>
-                    <Button
-                      variant="outline"
-                      onClick={() =>
-                        attempt(async () => {
-                          const { invoice } = await import("./invoice");
-                          invoice(
-                            editing,
-                            profile("Company profile") || { Name: company },
-                            rows.find(
-                              (x) =>
-                                x.Type === "Customers" &&
-                                x.Name === editing.Customer,
-                            ),
-                          ).save("invoice-" + editing.Number + ".pdf");
-                        })
-                      }
-                    >
-                      Download PDF
-                    </Button>
-                  </div>
                 )}
                 {editing.id && editing.Type === "Recurring Invoices" && (
                   <div className="tools flex">
@@ -517,6 +523,7 @@ export default function Home({
                   add={w.save}
                   readonly={
                     (!complete && !editing.Type.endsWith("profile")) ||
+                    !!editing.Dispatched ||
                     !allowed(w.role, editing.Type) ||
                     (!!editing.id && financial.includes(editing.Type))
                   }

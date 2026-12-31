@@ -1,5 +1,5 @@
 import { states, terms, taxes } from "./india";
-import { accounts, tax, financial } from "./books";
+import { outstanding, accounts, tax, financial } from "./books";
 import { useState } from "react";
 import { Row, total, money, forms, date, categories } from "./model";
 import { Button } from "./button";
@@ -49,7 +49,11 @@ export function Editor({
     Category: categories,
     Method: ["Bank transfer", "Cash", "Card", "UPI", "Cheque"],
     Invoice: list("Invoices")
-      .filter((x) => x.Customer === r.Customer)
+      .filter(
+        (x) =>
+          x.Customer === r.Customer &&
+          (x.Number === initial.Invoice || outstanding(x, rows) > 0),
+      )
       .map((x) => x.Number),
     Bill: list("Bills")
       .filter((x) => x.Vendor === r.Vendor)

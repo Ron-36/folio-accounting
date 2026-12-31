@@ -162,6 +162,19 @@ async function run() {
     lines.reduce((sum, l) => sum + l.value, 0),
     0,
   );
+  const {
+    receiptFor,
+    reverseInvoice,
+    status,
+  } = require("../functions/lib/app/delivery.js");
+  assert.equal(status(invoice, await read()).group, "Draft");
+  await save({ ...receiptFor(invoice, "Manual"), id: "receipt" }, await read());
+  assert.ok(status(invoice, await read()).sent);
+  await save(
+    { ...reverseInvoice(invoice, await read(), "test reversal"), id: "cancel" },
+    await read(),
+  );
+  assert.equal(status(invoice, await read()).group, "Void");
   await deny(deleteDoc(path(a, "invoice")));
   await deny(
     setDoc(path(a, "invoice"), { ...invoice, version: "2", Amount: "1" }),

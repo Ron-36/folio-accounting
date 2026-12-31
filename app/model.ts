@@ -118,6 +118,9 @@ export function seed() {
       add(Type, {
         [Type === "Invoices" ? "Customer" : "Vendor"]:
           Type === "Invoices" ? names[j] : vendors[j],
+        ...(Type === "Invoices" && i !== 0
+          ? { SentAt: String(+new globalThis.Date(Date)) }
+          : {}),
         Date,
         Number: (Type === "Invoices" ? "INV-" : "BILL-") + (1054 - i * 3 - j),
         "Due date": date(month(1 - i)),
@@ -132,7 +135,7 @@ export function seed() {
         ]),
       });
     }
-    doc("Invoices", income + 24000, 0);
+    doc("Invoices", income + (i === 1 ? 0 : i === 2 ? 48000 : 24000), 0);
     doc("Bills", cost * 0.4 + 12000, 1);
     add("Payments Made", {
       Vendor: vendors[1],

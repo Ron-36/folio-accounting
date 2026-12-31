@@ -1,3 +1,4 @@
+import { reverseInvoice, status } from "./delivery";
 import { treatment, expenseAccounts, modes, discountModes } from "./purchase";
 import { Row, forms, categories } from "./model";
 import {
@@ -48,6 +49,7 @@ export function validate(
     "Invalid identifier",
   );
   const old = rows.find((x) => x.id === input.id);
+  check(!old?.Dispatched, "Delivery receipts are locked");
   check(!old || old.Type === t, "Type mismatch");
   check(
     !old || !financial.includes(t),
@@ -130,6 +132,28 @@ export function validate(
   if (r["Tax %"]) check(paise(r["Tax %"]) <= 10000, "Invalid tax rate");
   if (r.Reminders)
     check(["Off", "Weekly"].includes(r.Reminders), "Invalid reminder schedule");
+  if (t === "Documents" && input.Dispatched) {
+    const ref = rows.find(
+      (x) => x.Type === "Invoices" && x.id === input.Dispatched,
+    );
+    check(!old && ref, "Unknown invoice");
+    const state = status(ref, rows);
+    check(!state.reversal && !state.sent, "Invoice already sent or cancelled");
+    check(
+      ["Manual", "Email"].includes(input.Method),
+      "Invalid delivery method",
+    );
+    r.Dispatched = ref.id;
+    r.Method = input.Method;
+    r.To = input.To || "";
+  }
+  if (t === "Credit Notes" && input.Reversal) {
+    const ref = rows.find(
+      (x) => x.Type === "Invoices" && x.id === input.Reversal,
+    );
+    check(ref, "Unknown invoice");
+    Object.assign(r, reverseInvoice(ref, rows, r.Reason));
+  }
   if (t === "Vendors") {
     check(
       treatment.includes(r["GST treatment"]) && states.includes(r.State),
