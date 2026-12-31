@@ -1,12 +1,13 @@
+import { todayIST } from "./delivery";
 import { useState } from "react";
-import { Row, money, date } from "./model";
+import { Row, money } from "./model";
 import { accounts, balances, entries } from "./books";
 const cash = (value: number) => money(value / 100);
 export function Reports({ rows, filtered }: { rows: Row[]; filtered: Row[] }) {
   const [report, pick] = useState("Profit and loss"),
     [account, choose] = useState("Bank");
   const period = balances(filtered),
-    all = balances(rows.filter((r) => r.Date <= date())),
+    all = balances(rows.filter((r) => r.Date <= todayIST())),
     lines = filtered
       .flatMap(entries)
       .sort((a, b) => a.date.localeCompare(b.date));
@@ -88,7 +89,7 @@ export function Reports({ rows, filtered }: { rows: Row[]; filtered: Row[] }) {
         )}
         <small>
           {report === "Balance sheet"
-            ? "All entries through " + date()
+            ? "All entries through " + todayIST()
             : "Selected period"}
         </small>
       </div>

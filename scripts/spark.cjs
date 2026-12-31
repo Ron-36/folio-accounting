@@ -156,11 +156,13 @@ async function run() {
     await read(),
   );
   assert.equal(invoice.Amount, "236");
-  const lines = (await getDoc(doc(a.db, base + "journal/invoice"))).data()
-    .lines;
   assert.equal(
-    lines.reduce((sum, l) => sum + l.value, 0),
-    0,
+    (await getDoc(doc(a.db, base + "journal/invoice"))).exists(),
+    false,
+  );
+  assert.equal(
+    (await getDoc(path(a, "draft-invoice"))).data().DraftId,
+    "invoice",
   );
   const {
     receiptFor,
@@ -169,7 +171,9 @@ async function run() {
   } = require("../functions/lib/app/delivery.js");
   const { currentRecords } = require("../functions/lib/app/coverage.js");
   const { reviseDraft } = require("../functions/lib/app/policy.js");
-  const original = await read();
+  const original = currentRecords(await read()).concat(
+    (await read()).filter((x) => x.token),
+  );
   invoice = reviseDraft(
     { ...invoice, "Order number": "test revision" },
     original,
@@ -194,6 +198,13 @@ async function run() {
     { ...receiptFor(invoice, "Manual"), id: "receipt" },
     await active(),
   );
+  const lines = (await getDoc(doc(a.db, base + "journal/revised"))).data()
+    .lines;
+  assert.equal(
+    lines.reduce((n, l) => n + l.value, 0),
+    0,
+  );
+  assert.equal((await active()).filter((r) => r.Type === "Invoices").length, 1);
   assert.ok(status(invoice, await active()).sent);
   await save(
     {
@@ -203,12 +214,12 @@ async function run() {
     await active(),
   );
   assert.equal(status(invoice, await active()).group, "Void");
-  await deny(deleteDoc(path(a, "invoice")));
+  await deny(deleteDoc(path(a, "revised")));
   await deny(
-    setDoc(path(a, "invoice"), { ...invoice, version: "2", Amount: "1" }),
+    setDoc(path(a, "revised"), { ...invoice, version: "2", Amount: "1" }),
   );
   await changeMember(a.app, id, b.uid, "Viewer");
-  assert.equal((await getDoc(path(b, "invoice"))).data().Amount, "236");
+  assert.equal((await getDoc(path(b, "revised"))).data().Amount, "236");
   await deny(
     setDoc(path(b, "test"), {
       ...customer,
@@ -238,11 +249,11 @@ async function run() {
   await save({ ...second, version: "2" }, await read(), true);
   assert.equal((await getDoc(path(a, "test"))).exists(), false);
   await changeMember(a.app, id, b.uid, "Remove");
-  await deny(getDoc(path(b, "invoice")));
+  await deny(getDoc(path(b, "revised")));
   await signOut(a.auth);
   const other = await client(email, true);
   assert.equal((await getDoc(path(other, "vendorbill"))).data().Amount, "236");
-  assert.equal((await getDoc(path(other, "invoice"))).data().Amount, "236");
+  assert.equal((await getDoc(path(other, "revised"))).data().Amount, "236");
   console.log(
     "Spark signup, setup gate, concurrency, GST, journal, role changes, revocation and fresh login passed",
   );

@@ -150,6 +150,18 @@ export function validate(
       "Invalid document number",
     );
   if (r.Rate) paise(r.Rate);
+  if (r["Reorder level"]) paise(r["Reorder level"]);
+  if (r["Opening stock"]) paise(r["Opening stock"]);
+  if (r["Quantity change"])
+    check(
+      /^-?\d+(\.\d{1,2})?$/.test(r["Quantity change"]) &&
+        Number(r["Quantity change"]) !== 0 &&
+        rows.some(
+          (x) =>
+            x.Type === "Items" && x.Name === r.Item && x.Kind !== "Service",
+        ),
+      "Select a goods item and enter a non-zero quantity",
+    );
   if (r["Tax %"]) check(paise(r["Tax %"]) <= 10000, "Invalid tax rate");
   if (r.Reminders)
     check(["Off", "Weekly"].includes(r.Reminders), "Invalid reminder schedule");

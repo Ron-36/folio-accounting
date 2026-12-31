@@ -1,6 +1,8 @@
+import { todayIST } from "./delivery";
+import { numbering } from "./posting";
 import { useState } from "react";
 import { Plus, Trash2 } from "lucide-react";
-import { Row, date, money } from "./model";
+import { Row, money } from "./model";
 import { tax, invoiceTotal } from "./books";
 import { categoriesGST, terms, taxes, due, supplyFor, gst } from "./india";
 import { Button } from "./button";
@@ -23,10 +25,11 @@ export function InvoiceEditor({
 }: React.ComponentProps<typeof Editor> & { add: (r: Row) => Promise<void> }) {
   const [r, set] = useState<Row>({
     Terms: terms[0],
-    Date: date(),
-    "Due date": date(),
+    Date: todayIST(),
+    "Due date": todayIST(),
     Supply: "Intra-state",
     ...initial,
+    Number: initial.Number || numbering(initial.Date || todayIST(), rows),
   });
   const [lines, update] = useState<Row[]>(
     initial.Lines ? JSON.parse(initial.Lines) : [blank],
@@ -247,6 +250,9 @@ export function InvoiceEditor({
               onChange={(e) =>
                 patch({
                   Date: e.target.value,
+                  ...(!initial.id && r.Number === numbering(r.Date, rows)
+                    ? { Number: numbering(e.target.value, rows) }
+                    : {}),
                   "Due date":
                     r.Terms === "Custom"
                       ? r["Due date"]

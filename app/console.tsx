@@ -39,13 +39,18 @@ import { InvoiceEditor } from "./invoice-editor";
 import { ready } from "./india";
 import { Editor } from "./editor";
 import { Dashboard } from "./dashboard";
+import { Operations } from "./operations-view";
+import { inventory, pages, reminders } from "./operations";
+import { todayIST } from "./delivery";
+import { postedRows } from "./posting";
 import { Button } from "./button";
 const nav: [string, typeof Box, string[]?][] = [
   ["Dashboard", LayoutDashboard],
   ["Items", Box],
-  ["Inventory", Warehouse, ["Inventory Adjustments"]],
+  ["Inventory", Warehouse, ["Stock ledger", "Inventory Adjustments"]],
   ["Sales", ShoppingCart, sales],
   ["Purchases", ShoppingBag, buying],
+  ["Business tools", Layers, pages.slice(1)],
   ["Journals", FileText],
   ["Reports", ChartNoAxesColumn],
   ["Documents", Folder],
@@ -162,8 +167,14 @@ export default function Home({
   }
   const dash = page === "Dashboard",
     reports = page === "Reports",
-    filtered = rows.filter(
-      (r) => r.Date >= date(month(1 - count)) && r.Date <= date(),
+    tool = pages.includes(page),
+    posted = postedRows(rows),
+    low = dash ? inventory(posted).low.length : 0,
+    overdue = dash
+      ? reminders(posted).filter((x) => x["Due date"] < todayIST()).length
+      : 0,
+    filtered = posted.filter(
+      (r) => r.Date >= date(month(1 - count)) && r.Date <= todayIST(),
     ),
     transactions = filtered
       .filter((r) => r.Amount && !r.Type.startsWith("Recurring"))
@@ -325,7 +336,7 @@ export default function Home({
                   </select>
                 </label>
               )}
-              {reports ? (
+              {tool || reports ? (
                 <Button onClick={() => window.print()}>Print report</Button>
               ) : (
                 <Button
@@ -340,107 +351,145 @@ export default function Home({
               )}
             </div>
           </div>
-          {reports && <Reports rows={rows} filtered={filtered} />}
-          {(dash || reports) && <Dashboard rows={filtered} count={count} />}
-          <section className="table">
-            <div className="between">
-              <h3>
-                {dash
-                  ? "Recent transactions"
-                  : reports
-                    ? "Transaction report"
-                    : page + " (" + visible.length + ")"}
-              </h3>
-              {dash ? (
-                <button className="link" onClick={() => visit("Transactions")}>
-                  View all <ArrowRight />
+          {dash && (low > 0 || overdue > 0) && (
+            <div className="opBar alerts">
+              {low > 0 && (
+                <button onClick={() => visit("Stock ledger")}>
+                  {low} low-stock items →
                 </button>
-              ) : (
-                <input
-                  placeholder="Filter records"
-                  value={q}
-                  onChange={(e) => search(e.target.value)}
-                />
+              )}
+              {overdue > 0 && (
+                <button onClick={() => visit("Payment reminders")}>
+                  {overdue} overdue invoices →
+                </button>
               )}
             </div>
-            {page === "Invoices" ? (
-              <InvoiceList
-                rows={rows}
-                items={visible.filter(match)}
-                view={(r) => editor("Invoices", r)}
-              />
-            ) : (
-              <>
-                <div className="scroll">
-                  <table>
-                    <thead>
-                      <tr>
-                        {["Name", "Type", "Date", "Reference", "Amount"].map(
-                          (s) => (
-                            <th key={s}>{s}</th>
-                          ),
-                        )}
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {visible
-                        .filter((r) => dash || match(r))
-                        .map((r) => {
-                          const Icon =
-                            r.Type === "Payments Received"
-                              ? ArrowDownLeft
-                              : ["Expenses", "Payments Made"].includes(r.Type)
-                                ? ArrowUpRight
-                                : FileText;
-                          return (
-                            <tr key={r.id} onClick={() => editor(r.Type, r)}>
-                              <td>
-                                <button>
-                                  <i
-                                    className={
-                                      Icon === ArrowUpRight
-                                        ? "purple"
-                                        : Icon === FileText
-                                          ? "blue"
-                                          : ""
-                                    }
-                                  >
-                                    <Icon />
-                                  </i>
-                                  {r.Name ||
-                                    r.Customer ||
-                                    r.Vendor ||
-                                    r.Item ||
-                                    r.Category}
-                                </button>
-                              </td>
-                              <td>{title(r.Type)}</td>
-                              <td>{r.Date || "—"}</td>
-                              <td>
-                                {r.Number ||
-                                  r.Reference ||
-                                  r.Bill ||
-                                  r.Invoice ||
-                                  r.SKU ||
-                                  r.Email ||
-                                  r.Reason ||
-                                  "—"}
-                              </td>
-                              <td>
-                                {r.Amount || r.Rate
-                                  ? money(+(r.Amount || r.Rate))
-                                  : r["Quantity change"] || "—"}
-                              </td>
-                            </tr>
-                          );
-                        })}
-                    </tbody>
-                  </table>
+          )}
+          {tool ? (
+            <Operations
+              key={w.id + page}
+              page={page}
+              rows={posted}
+              save={canWrite ? w.save : undefined}
+              open={(r) => editor(r.Type, r)}
+            />
+          ) : (
+            <>
+              {reports && <Reports rows={posted} filtered={filtered} />}
+              {(dash || reports) && <Dashboard rows={filtered} count={count} />}
+              <section className="table">
+                <div className="between">
+                  <h3>
+                    {dash
+                      ? "Recent transactions"
+                      : reports
+                        ? "Transaction report"
+                        : page + " (" + visible.length + ")"}
+                  </h3>
+                  {dash ? (
+                    <button
+                      className="link"
+                      onClick={() => visit("Transactions")}
+                    >
+                      View all <ArrowRight />
+                    </button>
+                  ) : (
+                    <input
+                      placeholder="Filter records"
+                      value={q}
+                      onChange={(e) => search(e.target.value)}
+                    />
+                  )}
                 </div>
-                {!visible.some(match) && <p>No matching records</p>}
-              </>
-            )}
-          </section>
+                {page === "Invoices" ? (
+                  <InvoiceList
+                    rows={rows}
+                    items={visible.filter(match)}
+                    view={(r) => editor("Invoices", r)}
+                  />
+                ) : (
+                  <>
+                    <div className="scroll">
+                      <table>
+                        <thead>
+                          <tr>
+                            {[
+                              "Name",
+                              "Type",
+                              "Date",
+                              "Reference",
+                              "Amount",
+                            ].map((s) => (
+                              <th key={s}>{s}</th>
+                            ))}
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {visible
+                            .filter((r) => dash || match(r))
+                            .map((r) => {
+                              const Icon =
+                                r.Type === "Payments Received"
+                                  ? ArrowDownLeft
+                                  : ["Expenses", "Payments Made"].includes(
+                                        r.Type,
+                                      )
+                                    ? ArrowUpRight
+                                    : FileText;
+                              return (
+                                <tr
+                                  key={r.id}
+                                  onClick={() => editor(r.Type, r)}
+                                >
+                                  <td>
+                                    <button>
+                                      <i
+                                        className={
+                                          Icon === ArrowUpRight
+                                            ? "purple"
+                                            : Icon === FileText
+                                              ? "blue"
+                                              : ""
+                                        }
+                                      >
+                                        <Icon />
+                                      </i>
+                                      {r.Name ||
+                                        r.Customer ||
+                                        r.Vendor ||
+                                        r.Item ||
+                                        r.Category}
+                                    </button>
+                                  </td>
+                                  <td>{title(r.Type)}</td>
+                                  <td>{r.Date || "—"}</td>
+                                  <td>
+                                    {r.Number ||
+                                      r.Reference ||
+                                      r.Bill ||
+                                      r.Invoice ||
+                                      r.SKU ||
+                                      r.Email ||
+                                      r.Reason ||
+                                      "—"}
+                                  </td>
+                                  <td>
+                                    {r.Amount || r.Rate
+                                      ? money(+(r.Amount || r.Rate))
+                                      : r["Quantity change"] || "—"}
+                                  </td>
+                                </tr>
+                              );
+                            })}
+                        </tbody>
+                      </table>
+                    </div>
+                    {!visible.some(match) && <p>No matching records</p>}
+                  </>
+                )}
+              </section>
+            </>
+          )}
         </div>
       </main>
       {modal && (
@@ -482,7 +531,7 @@ export default function Home({
               editing.Type === "Invoices" &&
               editing.id ? (
               <InvoiceView
-                r={editing}
+                r={rows.find((x) => x.id === editing.id) || editing}
                 close={() => open("")}
                 createBill={(bill) => editor("Bills", bill)}
                 rows={rows}

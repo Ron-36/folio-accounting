@@ -1,3 +1,4 @@
+import { isPosted } from "./posting";
 import { states, terms, taxes } from "./india";
 import { outstanding, accounts, tax, financial } from "./books";
 import { useState } from "react";
@@ -53,6 +54,7 @@ export function Editor({
     Invoice: list("Invoices")
       .filter(
         (x) =>
+          isPosted(x, rows) &&
           x.Customer === r.Customer &&
           (x.Number === initial.Invoice || outstanding(x, rows) > 0),
       )
@@ -198,7 +200,7 @@ export function Editor({
               );
             const type = /date/i.test(k)
               ? "date"
-              : /^(Rate|Cost|Opening stock|Amount|Tax %|Quantity change)$/.test(
+              : /^(Rate|Cost|Opening stock|Reorder level|Amount|Tax %|Quantity change)$/.test(
                     k,
                   )
                 ? "number"

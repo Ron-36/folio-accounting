@@ -1,3 +1,4 @@
+import { draftRecord, restoreDraft } from "./posting";
 import type { FirebaseApp } from "firebase/app";
 import { getAuth } from "firebase/auth";
 import {
@@ -102,7 +103,11 @@ export async function persist(
   const { db, uid } = context(app),
     ref = doc(db, "companies", id);
   const personal = r.Type === "Personal profile";
-  const target = personal ? doc(db, "users", uid) : doc(ref, "records", r.id);
+  const draft = r.Type === "Invoices";
+  const stored = draft ? draftRecord(r) : r;
+  const target = personal
+    ? doc(db, "users", uid)
+    : doc(ref, "records", stored.id);
   const marker = doc(ref, "records", "_revision"),
     audit = doc(collection(ref, "audit"));
   await runTransaction(db, async (tx) => {
@@ -120,15 +125,24 @@ export async function persist(
       ((await tx.get(marker)).data()?.token || "") === revision,
       "Books changed. Review and retry.",
     );
+    // First dispatch creates the immutable invoice and journal in the same commit as its receipt.
+    const source = r.Dispatched
+      ? (await tx.get(doc(ref, "records", "draft-" + r.Dispatched))).data()
+      : undefined;
+    if (source) {
+      const invoice = restoreDraft(source as Row);
+      const lines = entries(invoice);
+      tx.set(doc(ref, "records", invoice.id), invoice);
+      tx.set(doc(ref, "journal", invoice.id), {
+        lines,
+        Date: invoice.Date,
+        Type: "Invoices",
+      });
+    }
     tx.set(marker, { token: audit.id });
     if (remove) tx.delete(target);
-    else tx.set(target, r);
-    const lines = entries(r);
-    if (r.Replaces) {
-      const old = rows.find((x) => x.id === r.Replaces);
-      check(old, "Missing original invoice");
-      lines.unshift(...entries(old).map((l) => ({ ...l, value: -l.value })));
-    }
+    else tx.set(target, stored);
+    const lines = draft ? [] : entries(r);
     if (lines.length && r.Type !== "Vendors")
       tx.set(doc(ref, "journal", r.id), { lines, Date: r.Date, Type: r.Type });
     if (template) {

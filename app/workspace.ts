@@ -1,3 +1,4 @@
+import { checkPosting, numbering, isPosted } from "./posting";
 import { currentRecords } from "./coverage";
 import { useState, useEffect } from "react";
 import { FirebaseApp } from "firebase/app";
@@ -195,13 +196,31 @@ export function useWorkspace(app: FirebaseApp | null, prefix = "") {
     audit(role, email);
   }
   async function save(row: Row, remove = false) {
-    const input = { ...row, id: row.id || crypto.randomUUID() };
+    checkPosting(row, rows);
+    const input: Row = { ...row, id: row.id || crypto.randomUUID() };
+    if (row.Type === "Invoices" && (!row.Number || row.template))
+      input.Number = numbering(row.Date, rows);
     setupCheck(rows, row.Type);
     const revising =
       row.Type === "Invoices" && !!row.id && !remove && !row.template;
-    const r = revising
+    let r = revising
       ? reviseDraft(input, rows, role, crypto.randomUUID())
       : validate(input, rows, role, remove);
+    if (r.Reversal && r.Disposition === "Deleted") {
+      const inv = rows.find((x) => x.id === r.Reversal);
+      check(inv && !isPosted(inv, rows), "Cannot delete a posted invoice");
+      r = {
+        Type: "Documents",
+        id: r.id,
+        Name: "Deleted draft " + inv.Number,
+        Date: r.Date,
+        Reason: r.Reason,
+        Disposition: "Deleted",
+        Reversal: inv.id,
+        version: "1",
+        created: r.created,
+      };
+    }
     if (app && r.Type === "Personal profile")
       return persist(app, id, r, rows, false, revision);
     if (r.Type === "Personal profile") {

@@ -1,3 +1,4 @@
+import { postedRows } from "./posting";
 import { repeatDraft } from "./coverage";
 import { canRevise, currentRecords, purchaseCoverage } from "./coverage";
 import { validate, reviseDraft } from "./policy";
@@ -68,7 +69,11 @@ test("draft revision changes total once and keeps old data", () => {
     "new",
   );
   const rows = currentRecords([draft, revised]);
-  expect(balances(rows).b.Receivables).toBe(12500);
+  expect(balances(postedRows(rows)).b.Receivables).toBe(0);
+  expect(
+    balances(postedRows([...rows, { ...sent, Dispatched: revised.id }])).b
+      .Receivables,
+  ).toBe(12500);
   expect(draft.Amount).toBe("250");
   expect(() => reviseDraft(draft, rows, "Owner", "x")).toThrow();
 });

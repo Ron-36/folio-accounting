@@ -101,7 +101,10 @@ try {
   await action("Void invoice").waitFor();
   assert.equal(await action("Edit draft").count(), 0);
   await click("Clone invoice");
-  assert.equal(await field("Invoice number *").inputValue(), "");
+  assert.match(
+    await field("Invoice number *").inputValue(),
+    /^INV\/\d{2}-\d{2}\/\d+$/,
+  );
   await click("Cancel");
   await click("Void invoice");
   await field("Reason for cancellation").fill("Test cancellation");

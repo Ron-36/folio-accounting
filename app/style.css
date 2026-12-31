@@ -1470,3 +1470,135 @@ header button:nth-child(3) {
   opacity: 0.48;
   cursor: not-allowed;
 }
+.operations {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+  min-width: 0;
+}
+.opCard,
+.opMetrics > div {
+  background: white;
+  border: var(--border);
+  border-radius: 12px;
+  padding: 18px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.opCard p {
+  text-align: left;
+  line-height: 1.65;
+}
+.opBar {
+  display: flex;
+  align-items: end;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.opBar > * {
+  min-width: 0;
+  max-width: 100%;
+}
+.opBar h3 {
+  margin: 0 auto 0 0;
+  align-self: center;
+}
+.opBar small {
+  align-self: center;
+}
+.opBar.alerts {
+  margin: 0 0 14px;
+}
+.alerts button {
+  border-radius: 8px;
+  padding: 10px 14px;
+  color: #8b4505;
+  background: #fff0d8;
+}
+.opMetrics {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(165px, 100%), 1fr));
+  gap: 10px;
+}
+.opMetrics b {
+  display: block;
+  font-size: 21px;
+  margin-top: 8px;
+}
+.operations .scroll {
+  margin-top: 16px;
+}
+.operations tr {
+  cursor: auto;
+}
+.operations td,
+.operations th {
+  padding: 12px;
+}
+.operations label {
+  max-width: 100%;
+  min-width: 0;
+}
+.operations .link {
+  overflow-wrap: anywhere;
+}
+.dispatch a.link {
+  font-size: 13px;
+}
+@media (max-width: 700px) {
+  .opBar label,
+  .opBar .btn {
+    flex: 1 1 145px;
+  }
+  .opCard {
+    padding: 12px;
+  }
+  .operations table,
+  .operations tbody {
+    display: block;
+    white-space: normal;
+  }
+  .operations thead {
+    display: none;
+  }
+  .operations tr {
+    display: block;
+    padding: 10px 0;
+    border-top: var(--border);
+  }
+  .operations tr td {
+    display: flex;
+    justify-content: space-between;
+    gap: 10px;
+    text-align: right;
+    border: 0;
+    padding: 6px 0;
+    overflow-wrap: anywhere;
+  }
+  .operations td:before {
+    content: attr(data-field);
+    color: #667993;
+    font-weight: 500;
+    text-align: left;
+    flex: 0 0 42%;
+  }
+}
+@media print {
+  .operations .btn,
+  .operations input,
+  .operations select,
+  .operations label {
+    display: none;
+  }
+  .operations .scroll {
+    overflow: visible;
+  }
+  .operations table {
+    white-space: normal;
+    font-size: 9px;
+  }
+  .operations td,
+  .operations th {
+    padding: 3px;
+  }
+}

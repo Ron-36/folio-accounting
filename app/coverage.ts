@@ -1,3 +1,4 @@
+import { restoreDraft } from "./posting";
 import { due, terms, supplyFor } from "./india";
 import type { Row } from "./model";
 import { check, paise } from "./books";
@@ -5,6 +6,12 @@ import { status, todayIST } from "./delivery";
 
 // Each revision is append-only. Only the latest contributes to current books.
 export function currentRecords(records: Row[]) {
+  const posted = new Set(
+    records.filter((x) => x.Type === "Invoices").map((x) => x.id),
+  );
+  records = records
+    .filter((x) => !x.DraftId || !posted.has(x.DraftId))
+    .map((x) => (x.DraftId ? restoreDraft(x) : x));
   const replaced = new Set(
     records
       .filter((x) => x.Type === "Invoices" && x.Replaces)

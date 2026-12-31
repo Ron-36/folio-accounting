@@ -30,7 +30,7 @@ const contact = "Name,Email?,Phone?,GSTIN?,Address?,Payment terms?",
 export const forms: Record<string, string> = {
   Journals: "Date,Number,Debit,Credit,Amount,Reason",
   Items:
-    "Name,SKU,Unit,Rate,Kind?,Cost?,Opening stock?,Tax %?,HSN/SAC?,Description?",
+    "Name,SKU,Unit,Rate,Kind?,Cost?,Opening stock?,Reorder level?,Tax %?,HSN/SAC?,Description?",
   Taxes: "Name,Rate",
   Salespersons: "Name",
   "Inventory Adjustments": "Item,Date,Quantity change,Reason",

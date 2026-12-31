@@ -1,3 +1,4 @@
+import { isPosted } from "./posting";
 import type { Row } from "./model";
 import { outstanding, paise, check } from "./books";
 
@@ -23,10 +24,8 @@ export function status(r: Row, rows: Row[], now = new Date()) {
   const receipt = rows.find(
     (x) => x.Type === "Documents" && x.Dispatched === r.id,
   );
-  const reversal = rows.find(
-    (x) => x.Type === "Credit Notes" && x.Reversal === r.id,
-  );
-  const balance = outstanding(r, rows);
+  const reversal = rows.find((x) => x.Reversal === r.id && !!x.Disposition);
+  const balance = reversal ? 0 : outstanding(r, rows);
   const partial = balance > 0 && balance < paise(r.Amount);
   const sent = receipt?.created || r.SentAt;
   const days = Math.round(
@@ -40,7 +39,7 @@ export function status(r: Row, rows: Row[], now = new Date()) {
     ? reversal.Disposition
     : balance <= 0
       ? "Paid"
-      : !sent
+      : !isPosted(r, rows)
         ? "Draft"
         : days < 0
           ? "Overdue"

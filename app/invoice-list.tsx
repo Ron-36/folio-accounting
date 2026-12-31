@@ -1,3 +1,5 @@
+import { reminderLinks } from "./operations";
+import { isPosted } from "./posting";
 import { gst, taxes } from "./india";
 import { repeatDraft, canRevise, purchaseCoverage } from "./coverage";
 import { InvoiceEditor } from "./invoice-editor";
@@ -71,7 +73,7 @@ export function InvoiceList({
     );
   const picked = list.filter(({ r }) => chosen.includes(r.id));
   const open = (picked.length ? picked : list).reduce(
-    (sum, x) => sum + x.s.balance,
+    (sum, x) => sum + (isPosted(x.r, rows) ? x.s.balance : 0),
     0,
   );
   return (
@@ -208,6 +210,7 @@ export function InvoiceView({
     [error, fail] = useState("");
   const lines: Row[] = JSON.parse(r.Lines),
     totals = invoiceTotal(lines, r);
+  const posted = isPosted(r, rows);
   const cancelled = !!state.reversal;
   const issues = purchaseCoverage(rows)(r);
   const blocked = issues.length > 0;
@@ -335,7 +338,9 @@ export function InvoiceView({
         <div className="dispatchBar">
           <Badge state={state} />
           {r.Revision && <small>Revision {r.Revision}</small>}
-          <b>Outstanding {money(state.balance / 100)}</b>
+          <b>
+            {posted ? "Outstanding" : "Unposted"} {money(state.balance / 100)}
+          </b>
         </div>
         {state.sent && (
           <small>
@@ -345,8 +350,11 @@ export function InvoiceView({
         )}
         {cancelled ? (
           <div>
-            {state.reversal?.Reason} · Reversed by {state.reversal?.Number} ·{" "}
-            {stamp(state.reversal!.created)}
+            {state.reversal?.Reason} ·{" "}
+            {state.reversal?.Number
+              ? "Reversed by " + state.reversal.Number
+              : "Removed before posting"}{" "}
+            · {stamp(state.reversal!.created)}
           </div>
         ) : (
           <>
@@ -405,8 +413,8 @@ export function InvoiceView({
             )}
             {canWrite && !blocked && !state.sent && (
               <small>
-                Send this invoice to your customer or confirm it was sent
-                manually.
+                Download the PDF to attach when sharing. Confirm delivery with
+                Mark as Sent to post this invoice.
               </small>
             )}
             <div className="dispatchBar">
@@ -454,7 +462,41 @@ export function InvoiceView({
               >
                 Download PDF
               </Button>
-              {canWrite && state.balance > 0 && (
+              {canWrite && !blocked && (
+                <a
+                  href={
+                    "https://wa.me/" +
+                    (buyer.Phone || contact?.Phone || "")
+                      .replace(/\D/g, "")
+                      .replace(/^(\d{10})$/, "91$1") +
+                    "?text=" +
+                    encodeURIComponent(
+                      "Hello " +
+                        r.Customer +
+                        ", invoice " +
+                        r.Number +
+                        " from " +
+                        org.Name +
+                        " totals INR " +
+                        r.Amount +
+                        " and is due " +
+                        r["Due date"] +
+                        ".",
+                    )
+                  }
+                  target="_blank"
+                  rel="noreferrer"
+                  className="link"
+                >
+                  Share via WhatsApp
+                </a>
+              )}
+              {posted && state.balance > 0 && (
+                <a href={reminderLinks(r, rows).email} className="link">
+                  Email reminder
+                </a>
+              )}
+              {posted && canWrite && state.balance > 0 && (
                 <Button
                   variant="outline"
                   disabled={busy}
@@ -560,8 +602,10 @@ export function InvoiceView({
                   />
                 </label>
                 <small>
-                  This creates a full credit note, reverses the accounting
-                  entries and retains the original. This cannot be undone.
+                  {posted
+                    ? "This creates a full credit note and reverses the accounting entries."
+                    : "The unposted draft will be marked deleted."}{" "}
+                  This cannot be undone.
                 </small>
                 <Button disabled={busy}>Confirm cancellation</Button>
               </form>
