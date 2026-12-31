@@ -41,3 +41,9 @@ Set FOLIO_PRO_MONTHLY_INR at build time to the monthly INR amount on the configu
 ## Responsive layout checks
 
 After installing dependencies, run `npx playwright install --with-deps chromium firefox webkit` on a supported test machine. Start the built site on port 3000, then run `npm run test:responsive` in a second terminal. Set BASE_URL to target another test instance or ENGINE to select chromium, firefox or webkit. The checks resize each browser, measure page and component overflow, verify dashboard icons fit their badges, and exercise the invoice editor and ledger. Use real devices for virtual keyboard, printing and WebView testing.
+
+## Firebase development
+
+The CLI alias `development` selects `folio-development-cbfca`. Put the Firebase web config in the ignored `.env.development.local` as a single line with `NEXT_PUBLIC_FIREBASE_CONFIG='{"apiKey":"…","authDomain":"…","projectId":"…","storageBucket":"…","messagingSenderId":"…","appId":"…"}'`. Copy the values from the Firebase console. Restart `npm run dev`. For a hosted build, set the variable in that host's build environment. The web configuration is public client metadata. Never include Admin credentials. Analytics collection is not enabled.
+
+Enable Email/Password in Firebase Authentication and create the default Firestore database before deploying the rules and workspace callable. With an authorized CLI session and billing enabled, run `npx firebase deploy --project development --only firestore:rules,functions:workspace` after reviewing the target and its existing rules. This subset supports onboarding without payment or email provider secrets. See OPERATIONS.md for other services.
