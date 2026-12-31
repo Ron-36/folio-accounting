@@ -476,7 +476,11 @@ export function InvoiceEditor({
         <Button type="button" variant="outline" onClick={close}>
           {readonly ? "Close invoice" : "Cancel"}
         </Button>
-        {!readonly && <Button disabled={busy}>Post invoice</Button>}
+        {!readonly && (
+          <Button disabled={busy}>
+            {initial.id ? "Save changes" : "Save draft"}
+          </Button>
+        )}
       </div>
     </form>
   );

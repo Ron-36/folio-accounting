@@ -1445,3 +1445,28 @@ header button:nth-child(3) {
     font-size: 13px;
   }
 }
+
+.billGate,
+.invoiceRow .billBlock {
+  background: #fff4df;
+  color: #884708;
+  border-radius: 8px;
+  padding: 6px 8px;
+  font-size: 12px;
+  font-weight: 600;
+}
+.billGate {
+  padding: 16px;
+  margin: 14px 0;
+  font-size: 14px;
+  font-weight: 400;
+  line-height: 1.6;
+  border: 1px solid #f4dab0;
+}
+.billGate ul {
+  padding-left: 20px;
+}
+.dispatch button:disabled {
+  opacity: 0.48;
+  cursor: not-allowed;
+}

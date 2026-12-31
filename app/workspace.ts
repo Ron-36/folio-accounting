@@ -1,3 +1,4 @@
+import { currentRecords } from "./coverage";
 import { useState, useEffect } from "react";
 import { FirebaseApp } from "firebase/app";
 import {
@@ -9,7 +10,7 @@ import { createCompany, changeMember, persist } from "./spark";
 import { getFirestore, collection, doc, onSnapshot } from "firebase/firestore";
 import { Row, seed, date } from "./model";
 import { setupCheck } from "./india";
-import { plan, validate } from "./policy";
+import { plan, validate, reviseDraft } from "./policy";
 import { check, occurrence } from "./books";
 const readKey = (key: string) =>
   JSON.parse(localStorage.getItem(key) || "null");
@@ -33,9 +34,7 @@ export function useWorkspace(app: FirebaseApp | null, prefix = "") {
   const current = companies.find((x) => x.id === id),
     role = current?.role || "Viewer",
     revision = records.find((r) => r.id === "_revision")?.token || "",
-    rows = (person ? [person, ...records] : records).filter(
-      (r) => r.id !== "_revision",
-    );
+    rows = currentRecords(person ? [person, ...records] : records);
   const storage = id === "demo" ? "folio" : "folio-" + id;
   useEffect(() => {
     if (!app) {
@@ -198,7 +197,11 @@ export function useWorkspace(app: FirebaseApp | null, prefix = "") {
   async function save(row: Row, remove = false) {
     const input = { ...row, id: row.id || crypto.randomUUID() };
     setupCheck(rows, row.Type);
-    const r = validate(input, rows, role, remove);
+    const revising =
+      row.Type === "Invoices" && !!row.id && !remove && !row.template;
+    const r = revising
+      ? reviseDraft(input, rows, role, crypto.randomUUID())
+      : validate(input, rows, role, remove);
     if (app && r.Type === "Personal profile")
       return persist(app, id, r, rows, false, revision);
     if (r.Type === "Personal profile") {
@@ -206,9 +209,9 @@ export function useWorkspace(app: FirebaseApp | null, prefix = "") {
       personal(r);
       return;
     }
-    if (r.Type === "Invoices")
+    if (r.Type === "Invoices" && !revising)
       check(
-        records.filter(
+        rows.filter(
           (x) =>
             x.Type === "Invoices" &&
             x.created &&

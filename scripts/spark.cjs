@@ -139,7 +139,7 @@ async function run() {
   );
   await deny(getDoc(path(b, "vendorbill")));
   await deny(deleteDoc(path(a, "vendorbill")));
-  const invoice = await save(
+  let invoice = await save(
     {
       Type: "Invoices",
       Number: "INV/1",
@@ -167,14 +167,42 @@ async function run() {
     reverseInvoice,
     status,
   } = require("../functions/lib/app/delivery.js");
-  assert.equal(status(invoice, await read()).group, "Draft");
-  await save({ ...receiptFor(invoice, "Manual"), id: "receipt" }, await read());
-  assert.ok(status(invoice, await read()).sent);
-  await save(
-    { ...reverseInvoice(invoice, await read(), "test reversal"), id: "cancel" },
-    await read(),
+  const { currentRecords } = require("../functions/lib/app/coverage.js");
+  const { reviseDraft } = require("../functions/lib/app/policy.js");
+  const original = await read();
+  invoice = reviseDraft(
+    { ...invoice, "Order number": "test revision" },
+    original,
+    "Owner",
+    "revised",
   );
-  assert.equal(status(invoice, await read()).group, "Void");
+  await persist(
+    a.app,
+    id,
+    invoice,
+    original,
+    false,
+    original.find((x) => x.token).token,
+  );
+  const active = async () => {
+    const rs = await read();
+    return currentRecords(rs).concat(rs.filter((r) => r.token));
+  };
+  assert.equal((await active()).filter((x) => x.Type === "Invoices").length, 1);
+  assert.equal(status(invoice, await active()).group, "Draft");
+  await save(
+    { ...receiptFor(invoice, "Manual"), id: "receipt" },
+    await active(),
+  );
+  assert.ok(status(invoice, await active()).sent);
+  await save(
+    {
+      ...reverseInvoice(invoice, await active(), "test reversal"),
+      id: "cancel",
+    },
+    await active(),
+  );
+  assert.equal(status(invoice, await active()).group, "Void");
   await deny(deleteDoc(path(a, "invoice")));
   await deny(
     setDoc(path(a, "invoice"), { ...invoice, version: "2", Amount: "1" }),

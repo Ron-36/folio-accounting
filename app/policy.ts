@@ -1,3 +1,4 @@
+import { canRevise, requireCoverage } from "./coverage";
 import { reverseInvoice, status } from "./delivery";
 import { treatment, expenseAccounts, modes, discountModes } from "./purchase";
 import { Row, forms, categories } from "./model";
@@ -67,6 +68,26 @@ export function validate(
       "This name is linked to records and cannot be removed or renamed",
     );
   }
+  if (
+    t === "Items" &&
+    old &&
+    (remove ||
+      old.Name !== input.Name?.trim() ||
+      (old.Kind || "Goods") !== (input.Kind || "Goods") ||
+      old.Unit !== input.Unit?.trim())
+  ) {
+    check(
+      !rows.some(
+        (x) =>
+          x.Item === old.Name ||
+          (x.Lines &&
+            JSON.parse(x.Lines).some((l: Row) => l.Item === old.Name)),
+      ),
+      "Linked items must keep their name, unit and type",
+    );
+  }
+  if (t === "Items" && input.Kind)
+    check(["Goods", "Service"].includes(input.Kind), "Choose goods or service");
   if (remove) {
     check(old && !t.endsWith("profile"), "Cannot remove");
     return old;
@@ -137,6 +158,7 @@ export function validate(
       (x) => x.Type === "Invoices" && x.id === input.Dispatched,
     );
     check(!old && ref, "Unknown invoice");
+    requireCoverage(ref, rows);
     const state = status(ref, rows);
     check(!state.reversal && !state.sent, "Invoice already sent or cancelled");
     check(
@@ -340,5 +362,24 @@ export function validate(
       check(paise(r.Amount) <= remaining, "Amount exceeds outstanding balance");
     }
   entries(r);
+  return r;
+}
+
+// Revalidate a clean invoice against current masters. Never mutate a posted document.
+export function reviseDraft(input: Row, rows: Row[], role: string, id: string) {
+  const old = rows.find((r) => r.id === input.id);
+  check(
+    old && canRevise(old, rows) && old.version === input.version,
+    "Invoice changed or locked. Reopen it to review.",
+  );
+  check(!rows.some((x) => x.id === id), "Duplicate revision");
+  const r = validate(
+    { ...input, id },
+    rows.filter((x) => x.id !== old.id),
+    role,
+  );
+  r.Replaces = old.id;
+  r.Revision = String(Number(old.Revision || 1) + 1);
+  r.created = old.created || r.created;
   return r;
 }

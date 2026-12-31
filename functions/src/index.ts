@@ -1,3 +1,4 @@
+import { currentRecords, requireCoverage } from "../../app/coverage";
 import { initializeApp } from "firebase-admin/app";
 import { getFirestore } from "firebase-admin/firestore";
 import { getAuth } from "firebase-admin/auth";
@@ -217,13 +218,14 @@ async function deliver(
   token = "",
 ) {
   const org = ref(id);
-  const rows = (await org.collection("records").get()).docs.map(
-    (d) => d.data() as Row,
+  const rows = currentRecords(
+    (await org.collection("records").get()).docs.map((d) => d.data() as Row),
   );
   setupCheck(rows, "Invoices");
   const r = rows.find((x) => x.id === record && x.Type === "Invoices"),
     c = rows.find((x) => x.Type === "Company profile");
   check(r && c, "Save company profile and invoice first");
+  requireCoverage(r, rows);
   const contact = rows.find(
     (x) => x.Type === "Customers" && x.Name === r.Customer,
   );

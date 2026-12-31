@@ -1,3 +1,6 @@
+import { gst, taxes } from "./india";
+import { repeatDraft, canRevise, purchaseCoverage } from "./coverage";
+import { InvoiceEditor } from "./invoice-editor";
 import { useEffect, useState } from "react";
 import { Row, money, date } from "./model";
 import {
@@ -38,12 +41,26 @@ export function InvoiceList({
     [filter, set] = useState("All statuses"),
     [sort, order] = useState("Newest"),
     [chosen, select] = useState<string[]>([]);
+  const coverage = purchaseCoverage(rows);
   const list = items
-    .map((r) => ({ r, s: status(r, rows, now) }))
+    .map((r) => {
+      const s = status(r, rows, now);
+      const issues = s.reversal || s.sent ? [] : coverage(r);
+      return {
+        r,
+        s,
+        warning: issues.some((x) => x.missing)
+          ? "Missing purchase bill"
+          : issues.length
+            ? "Insufficient billed stock"
+            : "",
+      };
+    })
     .filter(
-      ({ s }) =>
+      ({ s, warning }) =>
         filter === "All statuses" ||
         filter === s.group ||
+        filter === warning ||
         (filter === "Part paid" && s.partial),
     )
     .sort(({ r: a }, { r: b }) =>
@@ -71,6 +88,8 @@ export function InvoiceList({
           {[
             "All statuses",
             "Draft",
+            "Missing purchase bill",
+            "Insufficient billed stock",
             "Upcoming",
             "Due today",
             "Overdue",
@@ -117,7 +136,7 @@ export function InvoiceList({
         </button>
         <span>Amount</span>
       </div>
-      {list.map(({ r, s }) => (
+      {list.map(({ r, s, warning }) => (
         <div
           className="invoiceGrid invoiceRow"
           key={r.id}
@@ -144,6 +163,7 @@ export function InvoiceList({
           <div>
             <Badge state={s} />
             {s.partial && <small>Part paid</small>}
+            {warning && <small className="billBlock">{warning}</small>}
           </div>
           <span data-title="Due">{displayDate(r["Due date"])}</span>
           <div>
@@ -162,12 +182,16 @@ export function InvoiceView({
   canWrite,
   save,
   pay,
+  close,
+  createBill,
 }: {
   r: Row;
   rows: Row[];
   canWrite: boolean;
   save: (x: Row) => Promise<void>;
   pay: (x: Row) => void;
+  close: () => void;
+  createBill: (bill: Row) => void;
 }) {
   const state = status(r, rows, useClock());
   const contact = rows.find(
@@ -185,6 +209,41 @@ export function InvoiceView({
   const lines: Row[] = JSON.parse(r.Lines),
     totals = invoiceTotal(lines, r);
   const cancelled = !!state.reversal;
+  const issues = purchaseCoverage(rows)(r);
+  const blocked = issues.length > 0;
+  const editable = canWrite && canRevise(r, rows);
+  if (!rows.some((x) => x.id === r.id))
+    return (
+      <p>
+        This invoice was revised. Close and reopen it to see the latest version.
+      </p>
+    );
+  if (
+    (panel === "edit" && editable) ||
+    (panel === "clone" && canWrite && !cancelled)
+  )
+    return (
+      <>
+        <h3>
+          {panel === "clone" ? "New draft from " + r.Number : "Edit draft"}
+        </h3>
+        <InvoiceEditor
+          initial={
+            panel === "clone"
+              ? repeatDraft(r, rows)
+              : { ...r, Recipient: "", Issuer: "" }
+          }
+          rows={rows}
+          close={() => show("")}
+          save={async (input) => {
+            await save(input);
+            close();
+          }}
+          add={save}
+        />
+      </>
+    );
+
   const subject = "Invoice " + r.Number + " from " + org.Name;
   const body =
     "Hello " +
@@ -275,6 +334,7 @@ export function InvoiceView({
       <div className="dispatch">
         <div className="dispatchBar">
           <Badge state={state} />
+          {r.Revision && <small>Revision {r.Revision}</small>}
           <b>Outstanding {money(state.balance / 100)}</b>
         </div>
         {state.sent && (
@@ -290,7 +350,60 @@ export function InvoiceView({
           </div>
         ) : (
           <>
-            {canWrite && !state.sent && (
+            {blocked && (
+              <div className="billGate" role="status">
+                <strong>
+                  {issues.some((x) => x.missing)
+                    ? "Missing purchase bill"
+                    : "Insufficient billed stock"}
+                </strong>
+                <div>
+                  Sending is blocked until a posted purchase bill covers these
+                  quantities.
+                </div>
+                <ul>
+                  {issues.map((x) => (
+                    <li key={x.item}>
+                      <b>{x.item}</b> · Need {x.need} {x.unit} · Available{" "}
+                      {x.stock} · Short {x.short} {x.unit}
+                    </li>
+                  ))}
+                </ul>
+                {canWrite && (
+                  <Button
+                    variant="outline"
+                    onClick={() =>
+                      createBill({
+                        Type: "Bills",
+                        Lines: JSON.stringify(
+                          issues.map(({ item, short, unit }) => {
+                            const master = rows.find(
+                              (x) => x.Type === "Items" && x.Name === item,
+                            );
+                            const rate = String(Number(master?.["Tax %"] || 0));
+                            const tax = taxes(rows).find(
+                              (t) => t.Name === gst(rate),
+                            );
+                            return {
+                              Item: item,
+                              Unit: unit,
+                              Quantity: String(short),
+                              Rate: master?.Cost || "",
+                              Account: "Purchases",
+                              Tax: tax?.Rate || "0",
+                              Code: tax?.Name || "",
+                            };
+                          }),
+                        ),
+                      })
+                    }
+                  >
+                    Create purchase bill
+                  </Button>
+                )}
+              </div>
+            )}
+            {canWrite && !blocked && !state.sent && (
               <small>
                 Send this invoice to your customer or confirm it was sent
                 manually.
@@ -298,13 +411,34 @@ export function InvoiceView({
             )}
             <div className="dispatchBar">
               {canWrite && (
+                <Button
+                  variant="outline"
+                  disabled={busy}
+                  onClick={() => show("clone")}
+                >
+                  Clone invoice
+                </Button>
+              )}
+              {editable && (
+                <Button
+                  variant="outline"
+                  disabled={busy}
+                  onClick={() => show("edit")}
+                >
+                  Edit draft
+                </Button>
+              )}
+              {canWrite && (
                 <>
-                  <Button disabled={busy} onClick={() => show("email")}>
+                  <Button
+                    disabled={busy || blocked}
+                    onClick={() => show("email")}
+                  >
                     Send Invoice
                   </Button>
                   {!state.sent && (
                     <Button
-                      disabled={busy}
+                      disabled={busy || blocked}
                       variant="outline"
                       onClick={() => act(() => save(receiptFor(r, "Manual")))}
                     >
@@ -313,7 +447,11 @@ export function InvoiceView({
                   )}
                 </>
               )}
-              <Button disabled={busy} variant="outline" onClick={download}>
+              <Button
+                disabled={busy || blocked}
+                variant="outline"
+                onClick={download}
+              >
                 Download PDF
               </Button>
               {canWrite && state.balance > 0 && (
@@ -344,7 +482,7 @@ export function InvoiceView({
                 </button>
               )}
             </div>
-            {panel === "email" && (
+            {!blocked && panel === "email" && (
               <form
                 onSubmit={(e) => {
                   e.preventDefault();
@@ -388,7 +526,7 @@ export function InvoiceView({
                 </small>
               </form>
             )}
-            {panel === "confirm" && (
+            {!blocked && panel === "confirm" && (
               <>
                 <small>
                   Confirm only after you send the email in your mail app.

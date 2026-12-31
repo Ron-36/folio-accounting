@@ -29,7 +29,8 @@ const contact = "Name,Email?,Phone?,GSTIN?,Address?,Payment terms?",
   expense = "Vendor?,Date,Category,Amount,Method";
 export const forms: Record<string, string> = {
   Journals: "Date,Number,Debit,Credit,Amount,Reason",
-  Items: "Name,SKU,Unit,Rate,Cost?,Opening stock?,Tax %?,HSN/SAC?,Description?",
+  Items:
+    "Name,SKU,Unit,Rate,Kind?,Cost?,Opening stock?,Tax %?,HSN/SAC?,Description?",
   Taxes: "Name,Rate",
   Salespersons: "Name",
   "Inventory Adjustments": "Item,Date,Quantity change,Reason",
@@ -101,6 +102,7 @@ export function seed() {
   add("Items", {
     Name: "Design services",
     SKU: "DS-01",
+    Kind: "Service",
     Unit: "Project",
     Rate: "25000",
   });
@@ -135,7 +137,7 @@ export function seed() {
         ]),
       });
     }
-    doc("Invoices", income + (i === 1 ? 0 : i === 2 ? 48000 : 24000), 0);
+    doc("Invoices", income + (i === 1 ? 0 : 24000), 0);
     doc("Bills", cost * 0.4 + 12000, 1);
     add("Payments Made", {
       Vendor: vendors[1],
@@ -161,5 +163,33 @@ export function seed() {
       Invoice: "INV-" + (1054 - i * 3),
     });
   }
+  add("Items", {
+    Name: "Cotton roll",
+    Kind: "Goods",
+    SKU: "CT-01",
+    Rate: "12000",
+    Cost: "8500",
+    Unit: "roll",
+    "Tax %": "0",
+  });
+  add("Invoices", {
+    Number: "INV-1055",
+    Customer: names[1],
+    Date: date(),
+    Terms: "Due on receipt",
+    "Due date": date(),
+    Supply: "Intra-state",
+    Amount: "24000",
+    Lines: JSON.stringify([
+      {
+        Item: "Cotton roll",
+        Quantity: "2",
+        Unit: "roll",
+        Rate: "12000",
+        Tax: "0",
+        Code: "GST0 [0%]",
+      },
+    ]),
+  });
   return rows.reverse();
 }

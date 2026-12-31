@@ -20,6 +20,7 @@ export function Editor({
 }) {
   const { Type } = initial;
   const [r, set] = useState<Row>({
+      ...(Type === "Items" ? { Kind: "Goods" } : {}),
       Date: date(),
       Supply: "Intra-state",
       ...initial,
@@ -30,6 +31,7 @@ export function Editor({
     [busy, lock] = useState(false);
   const list = (type: string) => rows.filter((x) => x.Type === type);
   const choices: Record<string, string[]> = {
+    Kind: ["Goods", "Service"],
     State: states,
     "Place of supply": states,
     "Payment terms": terms.slice(0, -1),
@@ -221,11 +223,13 @@ export function Editor({
             };
             return (
               <label key={k}>
-                {k === "Address" && Type === "Customers"
-                  ? "Billing address"
-                  : k === "Rate" && Type === "Taxes"
-                    ? "Tax rate (%)"
-                    : k}
+                {k === "Kind"
+                  ? "Item type"
+                  : k === "Address" && Type === "Customers"
+                    ? "Billing address"
+                    : k === "Rate" && Type === "Taxes"
+                      ? "Tax rate (%)"
+                      : k}
                 {required ? " *" : ""}
                 {choices[k] ? (
                   <select {...props}>

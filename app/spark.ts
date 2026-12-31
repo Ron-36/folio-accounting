@@ -124,6 +124,11 @@ export async function persist(
     if (remove) tx.delete(target);
     else tx.set(target, r);
     const lines = entries(r);
+    if (r.Replaces) {
+      const old = rows.find((x) => x.id === r.Replaces);
+      check(old, "Missing original invoice");
+      lines.unshift(...entries(old).map((l) => ({ ...l, value: -l.value })));
+    }
     if (lines.length && r.Type !== "Vendors")
       tx.set(doc(ref, "journal", r.id), { lines, Date: r.Date, Type: r.Type });
     if (template) {
@@ -140,7 +145,13 @@ export async function persist(
       actor: uid,
       record: r.Number || r.Name || r.id,
       action:
-        (remove ? "Deleted " : previous ? "Updated " : "Created ") + r.Type,
+        (remove
+          ? "Deleted "
+          : r.Replaces
+            ? "Revised draft "
+            : previous
+              ? "Updated "
+              : "Created ") + r.Type,
       created: String(Date.now()),
     });
   });

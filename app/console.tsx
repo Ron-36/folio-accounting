@@ -483,6 +483,8 @@ export default function Home({
               editing.id ? (
               <InvoiceView
                 r={editing}
+                close={() => open("")}
+                createBill={(bill) => editor("Bills", bill)}
                 rows={rows}
                 canWrite={canWrite}
                 save={w.save}

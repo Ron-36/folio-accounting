@@ -73,18 +73,42 @@ try {
         .evaluate((el) => el.scrollWidth <= el.clientWidth + 1),
     );
   }
-  await click("Post invoice");
+  await click("Save draft");
+  await p.getByText("TEST-01").click();
+  const action = (name) => p.getByRole("button", { name, exact: true });
+  const select = (name) => p.getByRole("combobox", { name, exact: true });
+  for (const key of ["Mark as Sent", "Send Invoice", "Download PDF"])
+    assert(await action(key).isDisabled());
+  await click("Edit draft");
+  await field("Order number").fill("PO-42");
+  await click("Save changes");
+  await p.getByText("PO-42").click();
+  await click("Create purchase bill");
+  assert.equal(await field("Quantity").inputValue(), "3");
+  await select("Vendor name *").selectOption("__new__");
+  await field("Display name *").fill("Weaver");
+  await select("GST treatment *").selectOption("Unregistered business");
+  await select("Source of supply *").selectOption("Gujarat");
+  await click("Save vendor");
+  await field("Bill number *").fill("B-42");
+  await field("Rate (₹)").fill("240");
+  await click("Post bill");
   await p.getByText("TEST-01").click();
   const download = p.waitForEvent("download");
   await click("Download PDF");
   assert.equal((await download).suggestedFilename(), "invoice-TEST-01.pdf");
   await click("Mark as Sent");
+  await action("Void invoice").waitFor();
+  assert.equal(await action("Edit draft").count(), 0);
+  await click("Clone invoice");
+  assert.equal(await field("Invoice number *").inputValue(), "");
+  await click("Cancel");
   await click("Void invoice");
   await field("Reason for cancellation").fill("Test cancellation");
   await click("Confirm cancellation");
   await p.locator(".invoiceView").getByText("Void", { exact: true }).waitFor();
   console.log(
-    "Onboarding, gate, inline creation, terms, tax, mobile layout, posting and PDF passed",
+    "Draft revision, purchase gate, bill creation, PDF, manual dispatch, lock and void passed",
   );
 } finally {
   await b.close();

@@ -1,0 +1,132 @@
+import { due, terms, supplyFor } from "./india";
+import type { Row } from "./model";
+import { check, paise } from "./books";
+import { status, todayIST } from "./delivery";
+
+// Each revision is append-only. Only the latest contributes to current books.
+export function currentRecords(records: Row[]) {
+  const replaced = new Set(
+    records
+      .filter((x) => x.Type === "Invoices" && x.Replaces)
+      .map((x) => x.Replaces),
+  );
+  return records.filter((x) => !replaced.has(x.id) && x.id !== "_revision");
+}
+export function canRevise(r: Row, rows: Row[]) {
+  const s = status(r, rows);
+  return (
+    r.Type === "Invoices" &&
+    s.group === "Draft" &&
+    !s.partial &&
+    !rows.some(
+      (x) =>
+        x.Replaces === r.id ||
+        (["Payments Received", "Credit Notes"].includes(x.Type) &&
+          x.Customer === r.Customer &&
+          x.Invoice === r.Number),
+    )
+  );
+}
+function quantities(r: Row) {
+  const amounts = new Map<string, number>();
+  for (const l of JSON.parse(r.Lines || "[]") as Row[]) {
+    amounts.set(l.Item, (amounts.get(l.Item) || 0) + paise(l.Quantity));
+  }
+  return amounts;
+}
+export function purchaseCoverage(rows: Row[], today = todayIST()) {
+  const items = new Map(
+    rows.filter((x) => x.Type === "Items").map((x) => [x.Name, x]),
+  );
+  const bills = new Set<string>(),
+    available = new Map<string, number>(),
+    reserved = new Set<string>();
+  const sent = new Set(rows.map((x) => x.Dispatched).filter(Boolean));
+  const cancelled = new Set(rows.map((x) => x.Reversal).filter(Boolean));
+  const settled = new Set(
+    rows
+      .filter(
+        (x) => x.Type === "Payments Received" || x.Type === "Credit Notes",
+      )
+      .map((x) => x.Invoice),
+  );
+  const add = (item: string, n: number) =>
+    available.set(item, (available.get(item) || 0) + n);
+  for (const x of rows) {
+    if (x.Type === "Invoices") {
+      if (
+        cancelled.has(x.id) ||
+        !(x.SentAt || sent.has(x.id) || settled.has(x.Number))
+      )
+        continue;
+      reserved.add(x.id);
+    } else if (x.Date > today) continue;
+    else if (x.Type === "Inventory Adjustments") {
+      const n = Number(x["Quantity change"]);
+      if (Number.isFinite(n) && n < 0) add(x.Item, Math.round(n * 100));
+      continue;
+    } else if (x.Type !== "Bills" && x.Type !== "Vendor Credits") continue;
+    for (const [item, n] of quantities(x)) {
+      if (x.Type === "Bills") bills.add(item);
+      add(item, x.Type === "Bills" ? n : -n);
+    }
+  }
+  return (invoice: Row) => {
+    const issues = [];
+    for (const [item, qty] of quantities(invoice)) {
+      const master = items.get(item);
+      if (master?.Kind === "Service") continue;
+      const stock = Math.max(
+        0,
+        (available.get(item) || 0) + (reserved.has(invoice.id) ? qty : 0),
+      );
+      if (!bills.has(item) || qty > stock)
+        issues.push({
+          item,
+          unit: master?.Unit || "",
+          missing: !bills.has(item),
+          need: qty / 100,
+          stock: stock / 100,
+          short: (qty - stock) / 100,
+        });
+    }
+    return issues;
+  };
+}
+export function requireCoverage(invoice: Row, rows: Row[]) {
+  const issues = purchaseCoverage(rows)(invoice);
+  check(
+    !issues.length,
+    "Purchase bill required or quantity insufficient for " +
+      issues.map((x) => x.item).join(", "),
+  );
+}
+
+// Copy commercial details only. Never carry invoice identity, payments,
+// attachments, dispatch metadata or an old order number into a repeat order.
+export function repeatDraft(source: Row, rows: Row[], today = todayIST()) {
+  const copy: Row = { Type: "Invoices", Date: today, Number: "" };
+  for (const k of [
+    "Customer",
+    "Lines",
+    "Supply",
+    "Salesperson",
+    "Conditions",
+    "Notes",
+    "Withholding",
+    "Percent",
+    "Round",
+  ])
+    if (source[k]) copy[k] = source[k];
+  const customer = rows.find(
+    (x) => x.Type === "Customers" && x.Name === copy.Customer,
+  );
+  const company = rows.find((x) => x.Type === "Company profile");
+  if (company && customer)
+    copy.Supply = supplyFor(company, customer) || copy.Supply;
+  copy.Terms = terms.slice(0, -1).includes(source.Terms)
+    ? source.Terms
+    : terms[0];
+  copy["Due date"] = due(today, copy.Terms);
+  return copy;
+}
