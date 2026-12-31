@@ -33,3 +33,7 @@ See [Operations](OPERATIONS.md) for configuration, verification, limitations and
 ## Mobile
 
 Run `npm ci` in mobile, set EXPO_PUBLIC_FOLIO_URL in mobile/.env to your deployed HTTPS site, then run `npm start` there. The Expo WebView uses the responsive web interface. Validate checkout navigation, downloads, printing and sharing on devices before release.
+
+## Landing page pricing
+
+Set FOLIO_PRO_MONTHLY_INR at build time to the monthly INR amount on the configured Razorpay plan. If unset, the site labels ₹499 as a sample. This setting controls display only.

@@ -12,6 +12,24 @@ import {
   ChevronDown,
 } from "lucide-react";
 import { Logo } from "./logo";
+const monthly = Number(process.env.FOLIO_PRO_MONTHLY_INR);
+const configured = Number.isFinite(monthly) && monthly > 0;
+const plans = [
+  {
+    name: "Free",
+    amount: 0,
+    users: "1 user",
+    invoices: "5 invoices per month",
+    description: "For solo businesses that invoice occasionally.",
+  },
+  {
+    name: "Pro",
+    amount: configured ? monthly : 499,
+    users: "Up to 10 users",
+    invoices: "1,000 invoices per month",
+    description: "For teams managing regular sales and billing.",
+  },
+];
 const tools = [
   [
     FileText,
@@ -46,7 +64,19 @@ function Illustration() {
       role="img"
     >
       <div className="orb" />
-      <div className="orbit" />
+      <svg className="orbit" aria-hidden="true" viewBox="0 0 550 500">
+        <ellipse
+          cx="275"
+          cy="250"
+          rx="289"
+          ry="192"
+          transform="rotate(-34 275 250)"
+          fill="none"
+          stroke="#418e70"
+          strokeDasharray="5 5"
+          strokeWidth="1.2"
+        />
+      </svg>
       <svg className="spark" viewBox="0 0 90 90">
         <path
           d="M45 0Q47 43 90 45Q47 47 45 90Q43 47 0 45Q43 43 45 0"
@@ -124,7 +154,7 @@ export default function Landing() {
         <Logo />
         <div className="links">
           <a href="#features">Features</a>
-          <a href="#plans">Plans</a>
+          <a href="#pricing">Pricing</a>
           <a href="#faq">FAQs</a>
         </div>
         <div className="links">
@@ -176,18 +206,54 @@ export default function Landing() {
           </div>
         </div>
       </div>
-      <div className="wide info" id="plans">
-        <div>
-          <h2>Start free. Grow at your pace.</h2>
+      <div id="plans">
+        <div className="wide pricing" id="pricing">
+          <div className="overline">PRICING</div>
+          <h2>Choose a plan for your business</h2>
           <p>
-            Your trial includes five seats and 100 invoices per month. After 14
-            days, stay on Free with one seat and five monthly invoices, or
-            upgrade to Pro for ten seats and 1,000 monthly invoices.
+            Start with a 14-day trial for up to 5 users and 100 invoices per
+            month. No card required.
           </p>
-          <a className="cta" href="/register">
-            Create your account <ArrowRight />
-          </a>
+          <div className="tiers">
+            {plans.map(({ name, amount, description, users, invoices }) => (
+              <article className="tier" key={name}>
+                <div className="between">
+                  <h3>{name}</h3>
+                  {amount > 0 && !configured && (
+                    <span className="examplePrice">Sample price</span>
+                  )}
+                </div>
+                <p>{description}</p>
+                <div className="amount">
+                  ₹{amount.toLocaleString("en-IN")}{" "}
+                  <span>per company / month</span>
+                </div>
+                <ul>
+                  {[
+                    users,
+                    invoices,
+                    "GST invoicing and vendor bills",
+                    "Inventory and accounting reports",
+                  ].map((label) => (
+                    <li key={label}>
+                      <Check />
+                      {label}
+                    </li>
+                  ))}
+                </ul>
+                <a className={amount ? "cta" : "cta light"} href="/register">
+                  {amount ? "Start free trial" : "Create free account"}{" "}
+                  <ArrowRight />
+                </a>
+              </article>
+            ))}
+          </div>
+          <small>
+            After your trial, your company stays on Free unless you choose Pro.
+          </small>
         </div>
+      </div>
+      <div className="wide info">
         <div id="faq">
           <h2>Common questions</h2>
           {[
