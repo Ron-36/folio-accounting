@@ -120,6 +120,8 @@ export default function Home({
         </section>
       </main>
     );
+  if (!w.recordsReady)
+    return <p role="status">{error || "Loading company records…"}</p>;
   const profile = (Type: string) => rows.find((r) => r.Type === Type);
   const complete = ready(rows);
   const canWrite = complete && w.role !== "Viewer";

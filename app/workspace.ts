@@ -22,6 +22,7 @@ export function useWorkspace(app: FirebaseApp | null, prefix = "") {
   const [uid, user] = useState(""),
     [id, select] = useState(""),
     [companies, list] = useState<Row[]>([]),
+    [recordsFor, markRecords] = useState(""),
     [records, set] = useState<Row[]>([]),
     [members, team] = useState<Row[]>([]),
     [logs, log] = useState<Row[]>([]),
@@ -98,6 +99,7 @@ export function useWorkspace(app: FirebaseApp | null, prefix = "") {
   }, [app]);
   useEffect(() => {
     set([]);
+    markRecords("");
     team([]);
     log([]);
     details({});
@@ -130,7 +132,10 @@ export function useWorkspace(app: FirebaseApp | null, prefix = "") {
         err,
       );
     const stops = [
-      watch("records", set),
+      watch("records", (data) => {
+        set(data);
+        markRecords(id);
+      }),
       watch("members", team),
       onSnapshot(
         ref,
@@ -239,6 +244,7 @@ export function useWorkspace(app: FirebaseApp | null, prefix = "") {
   }
   return {
     ready,
+    recordsReady: !app || (recordsFor === id && !!person),
     verify,
     rows,
     uid,
