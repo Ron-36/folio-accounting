@@ -267,7 +267,7 @@ small {
 b {
   font-weight: 600;
 }
-.cards svg[width] {
+.cards .sparkline {
   width: 72px;
   height: 32px;
 }
@@ -492,7 +492,7 @@ article {
   .charts section {
     padding: 16px;
   }
-  .cards svg[width] {
+  .cards .sparkline {
     width: 54px;
   }
 }
@@ -576,7 +576,7 @@ article {
   .cards .flex {
     gap: 6px;
   }
-  .cards svg[width] {
+  .cards .sparkline {
     width: 42px;
   }
   .cards small {
@@ -698,5 +698,216 @@ header button {
   }
   .admin button {
     padding-inline: 7px;
+  }
+}
+.cards i svg {
+  width: 18px;
+  height: 18px;
+}
+.cards .sparkline {
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 40%;
+}
+.cards strong,
+.ring h3,
+.person span,
+.overlay section {
+  overflow-wrap: anywhere;
+}
+.cards .between small {
+  flex: none;
+}
+.fields > *,
+.line > *,
+.admin > *,
+.overlay section,
+.heading > *,
+.books .flex > * {
+  min-width: 0;
+}
+.fields article > .between,
+.actions,
+.heading,
+.heading > .flex {
+  flex-wrap: wrap;
+}
+.fields article > .between button {
+  flex: none;
+}
+.overlay input,
+.overlay select,
+.books select {
+  max-width: 100%;
+}
+header button:nth-child(3) span,
+.person > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+header button:nth-child(3) {
+  min-width: 0;
+  max-width: 48%;
+}
+@media (max-width: 760px) {
+  .table table,
+  .table tbody {
+    display: block;
+  }
+  .table thead {
+    position: absolute;
+    clip-path: inset(50%);
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+  }
+  .table tr {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 5px 10px;
+    padding: 13px 14px;
+    border-top: var(--border);
+  }
+  .table tr td {
+    display: block;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    border: 0;
+    padding: 0;
+    min-width: 0;
+    font-size: 12px;
+  }
+  .table tr td:first-child {
+    grid-area: 1/1;
+  }
+  .table tr td:last-child {
+    position: static;
+    grid-area: 1/2;
+    background: none;
+    font-size: 13px;
+    font-weight: 650;
+    max-width: 39vw;
+  }
+  .table tr td:nth-child(2) {
+    grid-area: 2/1;
+  }
+  .table tr td:nth-child(3) {
+    grid-area: 2/2;
+    text-align: right;
+  }
+  .table tr td:nth-child(4) {
+    grid-column: 1/-1;
+    color: #64748b;
+  }
+  .table tr td button {
+    max-width: 100%;
+    white-space: normal;
+    font-size: 13px;
+    min-height: 32px;
+  }
+  header button:nth-child(3) {
+    max-width: 60%;
+  }
+  .overlay input,
+  .overlay select,
+  .table input,
+  .books select {
+    font-size: 16px;
+  }
+  .overlay button,
+  aside button,
+  .heading button,
+  header button,
+  .period {
+    min-height: 44px;
+  }
+  .overlay section {
+    max-height: calc(100dvh - 24px);
+  }
+  .overlay .fields button {
+    min-width: 40px;
+  }
+  .overlay .line button {
+    justify-self: end;
+  }
+}
+@media (max-width: 480px) {
+  .overlay fieldset.fields,
+  .overlay .fields:not(fieldset) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .overlay .line {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .overlay .line button {
+    grid-column: 2;
+  }
+  .overlay .line label:first-child {
+    grid-column: 1/-1;
+  }
+  .cards i {
+    width: 26px;
+    height: 26px;
+    border-radius: 7px;
+  }
+  .cards i svg {
+    width: 16px;
+    height: 16px;
+  }
+  .cards section {
+    padding: 12px 10px 8px;
+  }
+  .cards .flex {
+    font-size: 12px;
+  }
+  .cards .between small {
+    font-size: 11px;
+  }
+  .cards .sparkline {
+    max-width: 32%;
+  }
+  .books select {
+    width: 100%;
+  }
+}
+@media (max-width: 360px) {
+  .cards {
+    gap: 8px;
+  }
+  .cards section {
+    padding-inline: 8px;
+  }
+  .cards .flex {
+    font-size: 11px;
+    gap: 5px;
+  }
+  .cards .sparkline {
+    max-width: 30%;
+  }
+  .cards .between small {
+    font-size: 10px;
+  }
+  .cards strong {
+    font-size: 18px;
+  }
+  .heading > .flex {
+    gap: 6px;
+  }
+  .charts section > .between {
+    flex-wrap: wrap;
+  }
+}
+@media (max-width: 305px) {
+  .cards {
+    grid-template-columns: 1fr;
+  }
+  .breakdown {
+    flex-direction: column;
+  }
+  .ring {
+    width: 80%;
   }
 }

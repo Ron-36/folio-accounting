@@ -37,3 +37,7 @@ Run `npm ci` in mobile, set EXPO_PUBLIC_FOLIO_URL in mobile/.env to your deploye
 ## Landing page pricing
 
 Set FOLIO_PRO_MONTHLY_INR at build time to the monthly INR amount on the configured Razorpay plan. If unset, the site labels ₹499 as a sample. This setting controls display only.
+
+## Responsive layout checks
+
+After installing dependencies, run `npx playwright install --with-deps chromium firefox webkit` on a supported test machine. Start the built site on port 3000, then run `npm run test:responsive` in a second terminal. Set BASE_URL to target another test instance or ENGINE to select chromium, firefox or webkit. The checks resize each browser, measure page and component overflow, verify dashboard icons fit their badges, and exercise the invoice editor and ledger. Use real devices for virtual keyboard, printing and WebView testing.

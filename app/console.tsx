@@ -237,7 +237,7 @@ export default function Home({
           </button>
           <button onClick={() => visit("Workspace")}>
             <Building2 />
-            {company}
+            <span>{company}</span>
             <ChevronDown />
           </button>
           <button

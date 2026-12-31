@@ -71,7 +71,7 @@ export function Dashboard({ rows, count }: { rows: Row[]; count: number }) {
                   <i style={{ color, background: color + "16" }}>
                     <Icon />
                   </i>
-                  {label}
+                  <span>{label}</span>
                 </div>
                 <strong>{money(values[i])}</strong>
                 <div className="between">
@@ -92,7 +92,11 @@ export function Dashboard({ rows, count }: { rows: Row[]; count: number }) {
                       "Net for period"
                     )}
                   </small>
-                  <svg width="72" height="32">
+                  <svg
+                    className="sparkline"
+                    viewBox="0 0 72 32"
+                    aria-hidden="true"
+                  >
                     <path
                       d={path(data, Math.max(1, ...data.map(Math.abs)), 70, 14)}
                       transform="translate(1 9)"
