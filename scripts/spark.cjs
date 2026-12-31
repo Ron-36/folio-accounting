@@ -98,6 +98,47 @@ async function run() {
     },
     await read(),
   );
+  await save(
+    {
+      id: "vendor",
+      Type: "Vendors",
+      Name: "Vendor A",
+      State: "Gujarat",
+      "GST treatment": "Unregistered business",
+      Date: "2026-01-01",
+      "Opening balance": "125",
+    },
+    await read(),
+  );
+  await save(
+    {
+      id: "vendorbill",
+      Type: "Bills",
+      Vendor: "Vendor A",
+      Number: "B112",
+      Date: "2026-02-01",
+      "Due date": "2026-02-01",
+      Terms: "Due on receipt",
+      Source: "Gujarat",
+      Destination: "Kerala",
+      Supply: "Inter-state",
+      Pricing: "Tax exclusive",
+      DiscountMode: "Transaction discount",
+      Lines: JSON.stringify([
+        {
+          Item: "Cloth",
+          Rate: "100",
+          Quantity: "2",
+          Tax: "18",
+          Code: "GST18 [18%]",
+          Account: "Purchases",
+        },
+      ]),
+    },
+    await read(),
+  );
+  await deny(getDoc(path(b, "vendorbill")));
+  await deny(deleteDoc(path(a, "vendorbill")));
   const invoice = await save(
     {
       Type: "Invoices",
@@ -159,6 +200,7 @@ async function run() {
   await deny(getDoc(path(b, "invoice")));
   await signOut(a.auth);
   const other = await client(email, true);
+  assert.equal((await getDoc(path(other, "vendorbill"))).data().Amount, "236");
   assert.equal((await getDoc(path(other, "invoice"))).data().Amount, "236");
   console.log(
     "Spark signup, setup gate, concurrency, GST, journal, role changes, revocation and fresh login passed",

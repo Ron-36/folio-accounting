@@ -124,7 +124,7 @@ export async function persist(
     if (remove) tx.delete(target);
     else tx.set(target, r);
     const lines = entries(r);
-    if (lines.length)
+    if (lines.length && r.Type !== "Vendors")
       tx.set(doc(ref, "journal", r.id), { lines, Date: r.Date, Type: r.Type });
     if (template) {
       const source = rows.find(

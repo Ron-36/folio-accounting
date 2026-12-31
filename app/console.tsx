@@ -33,6 +33,7 @@ import { useWorkspace } from "./workspace";
 import { financial, outstanding, nextRun } from "./books";
 import { allowed } from "./policy";
 import { sales, buying, forms, Row, money, month, date, seed } from "./model";
+import { PurchaseEditor } from "./purchase-editor";
 import { InvoiceEditor } from "./invoice-editor";
 import { ready } from "./india";
 import { Editor } from "./editor";
@@ -125,7 +126,12 @@ export default function Home({
   const profile = (Type: string) => rows.find((r) => r.Type === Type);
   const complete = ready(rows);
   const canWrite = complete && w.role !== "Viewer";
-  const Form = editing.Type === "Invoices" ? InvoiceEditor : Editor;
+  const Form =
+    editing.Type === "Invoices"
+      ? InvoiceEditor
+      : ["Vendors", "Bills"].includes(editing.Type)
+        ? PurchaseEditor
+        : Editor;
   function editor(Type: string, r?: Row) {
     show(false);
     edit(
@@ -426,7 +432,8 @@ export default function Home({
         >
           <section
             className={
-              modal === "editor" && editing.Type === "Invoices"
+              modal === "editor" &&
+              ["Invoices", "Vendors", "Bills"].includes(editing.Type)
                 ? "invoiceDialog"
                 : ""
             }

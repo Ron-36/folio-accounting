@@ -12,7 +12,12 @@ export function summary(rows: Row[]) {
     income,
     expense,
     sum("Invoices") - income - sum("Credit Notes"),
-    sum("Bills") - sum("Payments Made") - sum("Vendor Credits"),
+    sum("Bills") +
+      rows
+        .filter((r) => r.Type === "Vendors")
+        .reduce((n, r) => n + Number(r["Opening balance"] || 0), 0) -
+      sum("Payments Made") -
+      sum("Vendor Credits"),
   ];
 }
 function path(data: number[], max: number, w: number, h: number) {

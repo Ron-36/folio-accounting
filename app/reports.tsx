@@ -21,9 +21,12 @@ export function Reports({ rows, filtered }: { rows: Row[]; filtered: Row[] }) {
     "Balance sheet": [
       ...accounts.slice(0, 5).map((a) => [a, cash(all.b[a])]),
       ["TDS receivable", cash(all.b["TDS receivable"])],
+      ["TCS receivable", cash(all.b["TCS receivable"])],
       ["Total assets", cash(all.assets)],
       ...accounts.slice(5, 10).map((a) => [a, cash(-all.b[a])]),
       ["TCS payable", cash(-all.b["TCS payable"])],
+      ["TDS payable", cash(-all.b["TDS payable"])],
+      ["RCM payable", cash(-all.b["RCM payable"])],
       ["Cumulative profit", cash(all.profit)],
       [
         "Liabilities and equity",

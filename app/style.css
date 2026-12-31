@@ -994,10 +994,9 @@ header button:nth-child(3) {
   border-top: var(--border);
 }
 .docLine {
-  grid-template-columns: minmax(0, 2fr) minmax(0, 0.8fr) minmax(0, 1fr) minmax(
-      0,
-      1.5fr
-    ) minmax(0, 1fr) 38px;
+  grid-template-columns:
+    minmax(0, 2fr) minmax(0, 0.8fr) minmax(0, 1fr) minmax(0, 1.5fr)
+    minmax(0, 1fr) 38px;
   gap: 10px;
   padding: 14px 0;
   border-bottom: var(--border);
@@ -1123,5 +1122,102 @@ header button:nth-child(3) {
   .invoiceForm input,
   .invoiceForm select {
     padding-inline: 6px;
+  }
+}
+.purchaseTabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  border-bottom: var(--border);
+  margin: 20px 0 14px;
+  padding-bottom: 8px;
+}
+.purchaseTabs button,
+.purchaseLine button {
+  padding: 8px 10px;
+  color: #435469;
+  font-weight: 500;
+  border-radius: 6px;
+}
+.purchaseTabs button[aria-pressed="true"] {
+  background: #e3f6ef;
+  color: #00674d;
+}
+.purchaseSplit,
+.purchasePhone,
+.purchaseLine {
+  display: grid;
+  gap: 14px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  margin: 18px 0;
+  overflow-wrap: anywhere;
+}
+.purchasePhone {
+  grid-template-columns: 86px minmax(0, 1fr);
+  gap: 6px;
+  margin: 0;
+}
+.purchaseLine {
+  grid-template-columns: 1.6fr 1.2fr 0.8fr 0.95fr 1.32fr 1.1fr 1fr;
+  gap: 10px;
+  background: #f6f9fb;
+  border: var(--border);
+  padding: 14px;
+  border-radius: 10px;
+}
+.purchaseLine > * {
+  min-width: 0;
+}
+.purchaseLine button {
+  color: #a52e2e;
+}
+.purchaseSplit > div > label {
+  margin-top: 12px;
+}
+.purchaseForm textarea {
+  width: 100%;
+  border: var(--border);
+  padding: 10px;
+  border-radius: 7px;
+  margin-top: 6px;
+  resize: vertical;
+  font: inherit;
+}
+.purchaseForm .flex {
+  flex-wrap: wrap;
+}
+.purchaseForm [role="alert"] {
+  color: #a52e2e;
+}
+.purchaseForm .actions {
+  margin-top: 16px;
+}
+.purchaseForm .between {
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.purchaseForm :disabled {
+  opacity: 1;
+  color: #475569;
+}
+@media (max-width: 980px) {
+  .purchaseLine {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+@media (max-width: 700px) {
+  .purchaseSplit {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .purchaseLine {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .purchaseLine label:first-child {
+    grid-column: 1/-1;
+  }
+}
+@media (max-width: 380px) {
+  .purchaseLine {
+    grid-template-columns: minmax(0, 1fr);
   }
 }

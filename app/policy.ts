@@ -1,5 +1,14 @@
+import { treatment, expenseAccounts, modes, discountModes } from "./purchase";
 import { Row, forms, categories } from "./model";
-import { taxes, terms, due, categoriesGST, supplyFor, ready } from "./india";
+import {
+  states,
+  taxes,
+  terms,
+  due,
+  categoriesGST,
+  supplyFor,
+  ready,
+} from "./india";
 import {
   check,
   invoiceTotal,
@@ -71,7 +80,14 @@ export function validate(
       v = input[k] ?? "";
     check(
       typeof v === "string" &&
-        v.length <= (k === "File" ? 880000 : k === "Lines" ? 80000 : 2000),
+        v.length <=
+          (k === "Attachments"
+            ? 700000
+            : k === "File"
+              ? 880000
+              : k === "Lines"
+                ? 80000
+                : 2000),
       "Invalid " + k,
     );
     check(k !== raw || v.trim(), "Required field " + k);
@@ -114,6 +130,89 @@ export function validate(
   if (r["Tax %"]) check(paise(r["Tax %"]) <= 10000, "Invalid tax rate");
   if (r.Reminders)
     check(["Off", "Weekly"].includes(r.Reminders), "Invalid reminder schedule");
+  if (t === "Vendors") {
+    check(
+      treatment.includes(r["GST treatment"]) && states.includes(r.State),
+      "Choose GST treatment and source of supply",
+    );
+    if (r["Opening balance"]) {
+      paise(r["Opening balance"]);
+      check(r.Date, "Enter the opening date");
+    }
+    if (r.GSTIN)
+      check(
+        /^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][A-Z0-9]Z[A-Z0-9]$/.test(r.GSTIN),
+        "Check GSTIN format",
+      );
+    if (r.PAN) check(/^[A-Z]{5}[0-9]{4}[A-Z]$/.test(r.PAN), "Check PAN format");
+    if (r.GSTIN && r.PAN)
+      check(r.GSTIN.slice(2, 12) === r.PAN, "PAN must match GSTIN");
+    if (r.IFSC)
+      check(/^[A-Z]{4}0[A-Z0-9]{6}$/.test(r.IFSC), "Check IFSC format");
+  }
+  if (t === "Bills") {
+    const v = rows.find((x) => x.Type === "Vendors" && x.Name === r.Vendor);
+    check(v, "Select a saved vendor");
+    check(
+      states.includes(r.Source) && states.includes(r.Destination),
+      "Select both supply states",
+    );
+    r.Supply = r.Source === r.Destination ? "Intra-state" : "Inter-state";
+    check(
+      terms.includes(r.Terms) &&
+        (r.Terms === "Custom" || due(r.Date, r.Terms) === r["Due date"]),
+      "Check payment terms",
+    );
+    check(
+      modes.includes(r.Pricing) && discountModes.includes(r.DiscountMode),
+      "Choose a pricing and discount method",
+    );
+    if (r.Withholding)
+      check(r.Percent && paise(r.Percent) > 0, "Enter a withholding rate");
+    r.Supplier = JSON.stringify(
+      Object.fromEntries(
+        [
+          "Name",
+          "GSTIN",
+          "GST treatment",
+          "Address",
+          "Shipping address",
+          "State",
+        ].map((k) => [k, v[k] || ""]),
+      ),
+    );
+    const lines: Row[] = JSON.parse(r.Lines);
+    for (const l of lines) {
+      const item = rows.find((x) => x.Type === "Items" && x.Name === l.Item);
+      check(item, "Select a saved item");
+      const tax = taxes(rows).find((x) => x.Name === l.Code);
+      check(tax && paise(tax.Rate) === paise(l.Tax), "Select a valid GST rate");
+      check(expenseAccounts.includes(l.Account), "Select a purchase account");
+      check(
+        !l.Customer ||
+          rows.some((x) => x.Type === "Customers" && x.Name === l.Customer),
+        "Choose a saved customer",
+      );
+      l.Unit = item.Unit || "";
+      l.HSN = item["HSN/SAC"] || "";
+    }
+    r.Lines = JSON.stringify(lines);
+    if (r.Attachments) {
+      const files: Row[] = JSON.parse(r.Attachments);
+      check(
+        Array.isArray(files) &&
+          files.length <= 5 &&
+          files.every(
+            (f) =>
+              typeof f.name === "string" &&
+              /^data:(application\/pdf|image\/(png|jpeg));base64,[a-zA-Z0-9+/=]+$/.test(
+                f.data,
+              ),
+          ),
+        "Invalid attachment",
+      );
+    }
+  }
   if (t === "Invoices") {
     const company = rows.find((x) => x.Type === "Company profile"),
       customer = rows.find(

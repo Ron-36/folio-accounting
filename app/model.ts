@@ -1,3 +1,4 @@
+import { vendorFields } from "./purchase";
 import { tax } from "./books";
 export type Row = Record<string, string>;
 export const sales = [
@@ -44,11 +45,13 @@ export const forms: Record<string, string> = {
   "Delivery Challans": "Customer,Number,Date,Destination,Supply,Lines",
   "Payments Received": "Customer,Invoice?," + payment,
   "Credit Notes": "Customer,Invoice?,Number,Date,Reason,Supply,Lines",
-  Vendors: contact,
+  Vendors: contact + "," + vendorFields,
   Expenses: expense,
   "Recurring Expenses": expense + "," + repeat,
   "Purchase Orders": "Vendor,Number,Date,Delivery date?,Supply,Lines",
-  Bills: bill,
+  Bills:
+    bill +
+    ",Source,Destination,Terms,Order number?,Reverse?,Pricing,DiscountMode,Discount?,Withholding?,Percent?,Adjustment?,Attachments?,Custom fields?",
   "Recurring Bills": bill + "," + repeat,
   "Payments Made": "Vendor,Bill?," + payment,
   "Vendor Credits": "Vendor,Bill?,Number,Date,Reason,Supply,Lines",

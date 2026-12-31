@@ -10,7 +10,7 @@ export function paise(s: string) {
   return Math.round(Number(s) * 100);
 }
 const round = (a: number, b: number, div: number) =>
-  Number((BigInt(a) * BigInt(b) + BigInt(div / 2)) / BigInt(div));
+  Number((BigInt(a) * BigInt(b) + BigInt(Math.floor(div / 2))) / BigInt(div));
 export function tax(lines: Row[], supply = "Intra-state") {
   check(
     Array.isArray(lines) && lines.length > 0 && lines.length <= 100,
@@ -40,8 +40,59 @@ export function tax(lines: Row[], supply = "Intra-state") {
     igst = sum("igst");
   return { base, cgst, sgst, igst, gross: base + cgst + sgst + igst };
 }
+export function billPart(l: Row, r: Row) {
+  const amount = round(paise(l.Quantity), paise(l.Rate), 100);
+  const discount = paise(
+      (r.DiscountMode === "Line discount" ? l.Discount : r.Discount) || "0",
+    ),
+    pct = paise(l.Tax || "0");
+  check(
+    discount <= 10000 &&
+      pct <= 10000 &&
+      paise(l.Quantity) > 0 &&
+      amount <= 1e12,
+    "Check discount, GST and quantity",
+  );
+  const off = round(amount, discount, 10000),
+    net = amount - off;
+  const inclusive = r.Pricing === "Tax inclusive";
+  const base = inclusive ? round(net, 10000, 10000 + pct) : net;
+  const inter = r.Supply === "Inter-state";
+  const gst = inclusive
+    ? net - base
+    : inter
+      ? round(base, pct, 10000)
+      : 2 * round(base, pct, 20000);
+  return {
+    amount,
+    off,
+    base,
+    cgst: inter ? 0 : Math.floor(gst / 2),
+    sgst: inter ? 0 : Math.ceil(gst / 2),
+    igst: inter ? gst : 0,
+  };
+}
+export function billTax(lines: Row[], r: Row) {
+  check(lines.length > 0 && lines.length <= 100, "Add 1–100 items");
+  const parts = lines.map((l) => billPart(l, r));
+  const sum = (k: keyof (typeof parts)[number]) =>
+    parts.reduce((n, l) => n + l[k], 0);
+  const base = sum("base"),
+    cgst = sum("cgst"),
+    sgst = sum("sgst"),
+    igst = sum("igst");
+  return {
+    base,
+    cgst,
+    sgst,
+    igst,
+    gross: base + (r.Reverse === "yes" ? 0 : cgst + sgst + igst),
+    subtotal: sum("amount"),
+    discount: sum("off"),
+  };
+}
 export function invoiceTotal(lines: Row[], r: Row) {
-  const t = tax(lines, r.Supply);
+  const t = r.Type === "Bills" ? billTax(lines, r) : tax(lines, r.Supply);
   const pct = paise(r.Percent || "0");
   check(
     pct <= 10000 && (!r.Withholding || ["TDS", "TCS"].includes(r.Withholding)),
@@ -74,6 +125,9 @@ export const accounts = [
   "Expenses",
   "TDS receivable",
   "TCS payable",
+  "TDS payable",
+  "TCS receivable",
+  "RCM payable",
 ];
 export const financial = [
   "Invoices",
@@ -87,6 +141,14 @@ export const financial = [
 ];
 export function entries(r: Row) {
   const t = r.Type;
+  if (t === "Vendors" && r["Opening balance"] && paise(r["Opening balance"]))
+    return ["Capital", "Payables"].map((account, i) => ({
+      account,
+      value: paise(r["Opening balance"]) * (i ? -1 : 1),
+      date: r.Date,
+      ref: r.Name + " opening balance",
+      id: r.id,
+    }));
   if (!financial.includes(t)) return [];
   const amount = paise(r.Amount);
   check(amount > 0, "Amount must be greater than zero");
@@ -105,7 +167,17 @@ export function entries(r: Row) {
       [prefix + "SGST", -sgst * sign],
       [prefix + "IGST", -igst * sign],
     ];
-    if (withheld)
+    if (t === "Bills") {
+      const cost = (JSON.parse(r.Lines) as Row[])
+        .filter((l) => l.Account === "Expenses")
+        .reduce((sum, l) => sum + billPart(l, r).base, 0);
+      pairs[1][1] -= cost;
+      pairs.push(["Expenses", cost]);
+      if (r.Reverse === "yes")
+        pairs.push(["RCM payable", -(cgst + sgst + igst)]);
+      if (withheld)
+        pairs.push([withheld < 0 ? "TDS payable" : "TCS receivable", withheld]);
+    } else if (withheld)
       pairs.push([withheld < 0 ? "TDS receivable" : "TCS payable", -withheld]);
   } else {
     const [dr, cr] =
@@ -148,8 +220,9 @@ export function balances(rows: Row[]) {
     accounts.slice(start, end).reduce((s, k) => s + b[k], 0);
   return {
     b,
-    assets: sum(0, 5) + b["TDS receivable"],
-    liabilities: -sum(5, 9) - b["TCS payable"],
+    assets: sum(0, 5) + b["TDS receivable"] + b["TCS receivable"],
+    liabilities:
+      -sum(5, 9) - b["TCS payable"] - b["TDS payable"] - b["RCM payable"],
     capital: -b.Capital,
     profit: -sum(10, 13),
   };
