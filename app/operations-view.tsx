@@ -1,3 +1,4 @@
+import { csv } from "./report-export";
 import { useState } from "react";
 import { Row, money } from "./model";
 import { todayIST, status } from "./delivery";
@@ -17,23 +18,6 @@ import {
   reconcile,
 } from "./operations";
 
-function csv(data: Cells[]) {
-  return (
-    "\uFEFF" +
-    data
-      .map((row) =>
-        row
-          .map((v) => {
-            let value = String(v);
-            if (typeof v === "string" && /^\s*[=+@-]/.test(value))
-              value = "'" + value;
-            return '"' + value.replaceAll('"', '""') + '"';
-          })
-          .join(","),
-      )
-      .join("\r\n")
-  );
-}
 function download(name: string, data: Cells[]) {
   const link = document.createElement("a");
   link.href = URL.createObjectURL(

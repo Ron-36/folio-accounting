@@ -47,3 +47,4 @@ jobs:
           node scripts/purchases.mjs
           node scripts/status.mjs
           node scripts/operations.mjs
+          node scripts/reports.mjs

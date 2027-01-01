@@ -73,6 +73,7 @@ test("switches companies without exposing the previous company's customers", asy
 test("reports can switch to GST summary", () => {
   render(<Home />);
   fireEvent.click(screen.getByText("Reports"));
+  fireEvent.click(screen.getByText("Profit and loss"));
   fireEvent.change(screen.getByLabelText("Financial statement"), {
     target: { value: "GST summary" },
   });

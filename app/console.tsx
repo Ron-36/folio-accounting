@@ -181,11 +181,9 @@ export default function Home({
       .sort((a, b) => b.Date.localeCompare(a.Date));
   const visible = dash
     ? transactions.slice(0, 6)
-    : reports
+    : page === "Transactions"
       ? transactions
-      : page === "Transactions"
-        ? transactions
-        : rows.filter((r) => r.Type === page);
+      : rows.filter((r) => r.Type === page);
   const match = (r: Row) =>
     [
       r.Name,
@@ -326,7 +324,7 @@ export default function Home({
           <div className="between heading">
             <h1>{page}</h1>
             <div className="flex">
-              {(dash || reports || page === "Transactions") && (
+              {(dash || page === "Transactions") && (
                 <label className="period flex">
                   <CalendarDays />
                   <select
@@ -341,7 +339,7 @@ export default function Home({
                   </select>
                 </label>
               )}
-              {tool || reports ? (
+              {reports ? null : tool ? (
                 <Button onClick={() => window.print()}>Print report</Button>
               ) : (
                 <Button
@@ -370,7 +368,14 @@ export default function Home({
               )}
             </div>
           )}
-          {tool ? (
+          {reports ? (
+            <Reports
+              key={w.id + uid}
+              scope={JSON.stringify([prefix, uid, w.id])}
+              company={company}
+              rows={posted}
+            />
+          ) : tool ? (
             <Operations
               key={w.id + page}
               page={page}
@@ -380,16 +385,13 @@ export default function Home({
             />
           ) : (
             <>
-              {reports && <Reports rows={posted} filtered={filtered} />}
-              {(dash || reports) && <Dashboard rows={filtered} count={count} />}
+              {dash && <Dashboard rows={filtered} count={count} />}
               <section className="table">
                 <div className="between">
                   <h3>
                     {dash
                       ? "Recent transactions"
-                      : reports
-                        ? "Transaction report"
-                        : page + " (" + visible.length + ")"}
+                      : page + " (" + visible.length + ")"}
                   </h3>
                   {dash ? (
                     <button

@@ -2,6 +2,28 @@ import React from "react";
 import { Text, Linking, Alert } from "react-native";
 import { SafeAreaProvider, SafeAreaView } from "react-native-safe-area-context";
 import { WebView } from "react-native-webview";
+import { File, Paths } from "expo-file-system";
+import * as Sharing from "expo-sharing";
+async function shareReport({ nativeEvent: { url, data } }) {
+  try {
+    if (new URL(url).origin !== new URL(uri).origin) return;
+    const { type, filename, payload } = JSON.parse(data);
+    if (
+      type !== "folio-report" ||
+      !/^[-a-z0-9]+\.(pdf|csv)$/i.test(filename) ||
+      typeof payload !== "string"
+    )
+      return;
+    if (!(await Sharing.isAvailableAsync())) throw Error();
+    const file = new File(Paths.cache, filename);
+    file.write(payload, { encoding: "base64" });
+    await Sharing.shareAsync(file.uri, {
+      mimeType: filename.endsWith(".pdf") ? "application/pdf" : "text/csv",
+    });
+  } catch {
+    Alert.alert("Report sharing failed", "Try the browser download instead.");
+  }
+}
 const uri = process.env.EXPO_PUBLIC_FOLIO_URL;
 function navigate(url) {
   if (url === "about:blank") return true;
@@ -28,6 +50,7 @@ export default function App() {
         {uri ? (
           <WebView
             source={{ uri }}
+            onMessage={shareReport}
             style={{ flex: 1 }}
             onOpenWindow={({ nativeEvent }) => navigate(nativeEvent.targetUrl)}
             onShouldStartLoadWithRequest={(r) => navigate(r.url)}

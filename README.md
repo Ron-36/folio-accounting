@@ -25,7 +25,10 @@ The landing page is at /. Use /register for owner and company registration, /log
 - For goods, save a vendor bill before sending. A purchase order or opening stock alone cannot unlock dispatch. Bill coverage sums posted purchases through today in India, less vendor credits, negative adjustments and quantities allocated to other sent or settled invoices. A full cancellation releases its allocation. Only items explicitly classified as Service are exempt. This is a dispatch check, not a warehouse valuation report.
 - Use the missing bill shortcut to prefill the shortfall. Confirm purchase rates, tax and supplier details against an actual bill. Send via your mail client or mark a manual delivery as sent. Email composition alone never records delivery. The Spark client performs these checks. A trusted backend is still needed to enforce them against modified clients.
 - Use Journals for balanced debit and credit adjustments. Posted transactions are locked. Use credits for corrections. A manual journal adjusts accounts but does not allocate payments to documents.
-- In Reports select the journal, account ledger, profit and loss, balance sheet or GST summary. The balance sheet covers all activity through today. Other statements use the selected calendar months. Dashboard charts show cash movements and net period activity. Bills are purchases, direct expenses are cash outflows and bill payments settle payables. Do not record a direct expense again as a bill.
+- Reports groups 40 reports into nine categories. Search by name or category, star reports or re-open recently viewed reports. Preferences are stored per company and user in the current browser. Period reports default to 1 April through today (IST). Use the as-of date for balance sheets, trial balances, stock and ageing. CSV and PDF use the displayed selection. CSV retains numeric amounts for calculations.
+- Ageing uses linked payments and credits up to the cutoff. Unallocated advances, opening payables and manual journals can cause differences from the general ledger. The profit and loss report expenses purchases at posting. Estimated stock value uses current item costs and does not adjust profit. Review closing stock separately before finalising accounts.
+- Run `node scripts/reports.mjs` against a running local demo with Playwright Chromium to exercise the catalogue, exports and responsive layouts.
+- Dashboard charts show cash movements and net period activity. Bills are purchases, direct expenses are cash outflows and bill payments settle payables. Do not record a direct expense again as a bill.
 - Set a start date, due date, frequency and optional end date under Recurring Invoices. Reopen the template and generate a due invoice manually. Recurring expenses and recurring bills remain templates.
 
 ## Inventory and business tools
@@ -45,7 +48,7 @@ See [Operations](OPERATIONS.md) for configuration, verification, limitations and
 
 ## Mobile
 
-Run `npm ci` in mobile, set EXPO_PUBLIC_FOLIO_URL in mobile/.env to your deployed HTTPS site, then run `npm start` there. The Expo WebView uses the responsive web interface. Validate checkout navigation, downloads, printing and sharing on devices before release.
+Run `npm ci` in mobile, set EXPO_PUBLIC_FOLIO_URL in mobile/.env to your deployed HTTPS site, then run `npm start` there. The Expo WebView uses the responsive web interface. Rebuild the mobile client after installing Expo Sharing and FileSystem to open the native share sheet for report downloads. Validate checkout navigation, downloads, printing and sharing on devices before release.
 
 ## Landing page pricing
 

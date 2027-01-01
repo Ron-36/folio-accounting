@@ -66,6 +66,7 @@ for (const [name, engine] of Object.entries({ chromium, firefox, webkit })) {
     await check("mobile", 375, 667);
     await page.getByRole("button", { name: "Menu", exact: true }).click();
     await page.getByRole("button", { name: "Reports", exact: true }).click();
+    await page.getByRole("button", { name: "Profit and loss", exact: true }).click();
     await page
       .getByLabel("Financial statement")
       .selectOption({ label: "Ledger" });
