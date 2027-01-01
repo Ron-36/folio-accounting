@@ -62,3 +62,20 @@ The CLI alias `development` selects `folio-development-cbfca`. Put the Firebase 
 Firebase Spark uses Email/Password authentication and the default Firestore database. Team access uses the account ID shown in Workspace → Team. A teammate must register before the owner can add them. A company owner can grant Viewer or Accountant access or remove a teammate.
 
 Use only sample records for development. Client-side checks calculate taxes, enforce plan limits and balance journals. Security rules cannot independently recompute these financial values from JSON line items. See OPERATIONS.md before considering real data.
+
+### Five-company browser regression
+
+Use a separate checkout with dependencies installed and no real Firebase configuration. Start the emulators and a local build in two terminals. The tests use loopback only.
+
+```sh
+npx firebase emulators:start --only auth,firestore --project demo-folio
+```
+
+```sh
+export NEXT_PUBLIC_FIREBASE_CONFIG='{"apiKey":"demo-only","projectId":"demo-folio","appId":"demo","authDomain":"demo-folio.firebaseapp.com"}'
+npm run build && npm start -- --hostname 127.0.0.1 --port 3025
+```
+
+Run `node scripts/five-companies.mjs` with Playwright Chromium installed or set `CHROMIUM_PATH` to your local Chromium executable. The test registers five independent owners, reuses document numbers across companies, checks partial and full payments, tests damage and deletion, signs in again and checks read isolation with each owner's credentials.
+
+Before stopping the emulators, run `node scripts/check-test-ledgers.mjs RUN_ID` using the eight-character ID printed by the browser test. This independent read-only check uses local emulator administrator access to verify the eight balanced postings per company, remaining receivables and payables, bank movement and deletion audit.
