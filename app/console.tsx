@@ -318,6 +318,11 @@ export default function Home({
               )}
             </div>
           )}
+          {!app && !prefix && (dash || page === "Invoices") && (
+            <a href="/demo/invoices" className="link">
+              View invoices from the five-company test →
+            </a>
+          )}
           <div className="between heading">
             <h1>{page}</h1>
             <div className="flex">
