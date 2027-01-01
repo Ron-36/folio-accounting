@@ -1,12 +1,6 @@
+import { movements as costMovements } from "./valuation";
 import { Row } from "./model";
-import {
-  billPart,
-  entries,
-  invoiceTotal,
-  outstanding,
-  paise,
-  tax,
-} from "./books";
+import { linePart, entries, invoiceTotal, outstanding, paise } from "./books";
 import { todayIST } from "./delivery";
 
 export const pages = [
@@ -22,7 +16,7 @@ export type Cells = (string | number)[];
 export const rupees = (n: number) => Number((n / 100).toFixed(2));
 export const chronological = (a: Row, b: Row) =>
   a.Date.localeCompare(b.Date) ||
-  Number(a.created || 0) - Number(b.created || 0);
+  Number(a.PostedAt || a.created || 0) - Number(b.PostedAt || b.created || 0);
 const docLines = (r: Row): Row[] => JSON.parse(r.Lines || "[]");
 export function inventory(rows: Row[], end = todayIST(), start = "") {
   const movements: Cells[] = [],
@@ -43,7 +37,7 @@ export function inventory(rows: Row[], end = todayIST(), start = "") {
     .sort(chronological);
   for (const item of rows.filter((r) => r.Type === "Items")) {
     const service = item.Kind === "Service";
-    let qty = Number(item["Opening stock"] || 0),
+    let qty = item.Date > end ? 0 : Number(item["Opening stock"] || 0),
       bought = 0,
       cost = 0,
       sold = 0,
@@ -57,16 +51,22 @@ export function inventory(rows: Row[], end = todayIST(), start = "") {
       let delta = 0;
       if (adjustment && r.Item === item.Name) delta = +r["Quantity change"];
       if (!adjustment)
-        for (const l of docLines(r).filter((l) => l.Item === item.Name)) {
-          const units = Number(l.Quantity) * sign;
+        for (const [i, l] of docLines(r).entries()) {
+          if (
+            l.Item !== item.Name ||
+            (purchase && r.Stock && l.Account === "Expenses")
+          )
+            continue;
+          const units =
+            r.Treatment === "Price adjustment" ? 0 : Number(l.Quantity) * sign;
           delta += purchase ? units : -units;
           if (r.Date >= start) {
             if (purchase) {
               bought += units;
-              cost += sign * billPart(l, r).base;
+              cost += sign * linePart(l, r, i).base;
             } else {
               sold += units;
-              revenue += sign * tax([l]).base;
+              revenue += sign * linePart(l, r, i).base;
             }
           }
         }
@@ -109,14 +109,24 @@ export function inventory(rows: Row[], end = todayIST(), start = "") {
         qty < 0 ? "Negative" : qty <= threshold ? "Low" : "OK",
       ]);
     }
+    const costs = docs
+      .filter((x) => x.Date >= start)
+      .flatMap(costMovements)
+      .filter((x) => x.item === item.Name && x.offset === "COGS");
+    const actual = costs.reduce((n, m) => n - m.value, 0);
     const unitCost =
-      bought > 0 && cost >= 0
-        ? cost / bought
-        : item.Cost
-          ? paise(item.Cost)
-          : null;
-    const profit =
-      unitCost === null ? null : revenue - Math.round(sold * unitCost);
+      costs.length && sold
+        ? actual / sold
+        : bought > 0 && cost >= 0
+          ? cost / bought
+          : item.Cost
+            ? paise(item.Cost)
+            : null;
+    const profit = costs.length
+      ? revenue - actual
+      : unitCost === null
+        ? null
+        : revenue - Math.round(sold * unitCost);
     if (sold || bought || revenue || cost)
       margins.push([
         item.Name,
@@ -276,6 +286,9 @@ export function gstr(rows: Row[], start: string, end: string) {
     const c = source?.Recipient
       ? JSON.parse(source.Recipient)
       : rows.find((x) => x.Type === "Customers" && x.Name === r.Customer) || {};
+    const lines = docLines(r);
+    const total = invoiceTotal(lines, r);
+    const documentValue = rupees(total.gross - total.withheld);
     const section = credit
       ? c.GSTIN
         ? "CDNR"
@@ -283,12 +296,11 @@ export function gstr(rows: Row[], start: string, end: string) {
       : c.GSTIN
         ? "B2B"
         : r.Supply === "Inter-state" &&
-            Number(r.Amount) > (r.Date >= "2024-08-01" ? 100000 : 250000)
+            documentValue > (r.Date >= "2024-08-01" ? 100000 : 250000)
           ? "B2CL"
           : "B2CS";
-    const lines = docLines(r);
     for (const [i, l] of lines.entries()) {
-      const t = tax([l], r.Supply);
+      const t = linePart(l, r, i);
       data.push([
         section,
         r.Number,
@@ -301,7 +313,7 @@ export function gstr(rows: Row[], start: string, end: string) {
         l.Code || "",
         l.Tax,
         ...[t.base, t.cgst, t.sgst, t.igst].map((x) => rupees(sign * x)),
-        i === 0 ? sign * Number(r.Amount) : "",
+        i === 0 ? sign * documentValue : "",
       ]);
     }
   }

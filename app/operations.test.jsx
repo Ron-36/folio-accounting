@@ -154,3 +154,7 @@ test("counts the previous slash-year format alongside unpadded serials", () => {
     ]),
   ).toBe("INV/27-28/2");
 });
+test("GST working paper keeps withholding separate from invoice value", () => {
+  const invoice = { ...inv, Amount: "232", Withholding: "TDS", Percent: "2" };
+  expect(gstr([invoice], start, end)[0].at(-1)).toBe(236);
+});

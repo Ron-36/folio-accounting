@@ -1,3 +1,4 @@
+process.env.NEXT_PUBLIC_SPARK_DEMO = "1";
 const assert = require("node:assert/strict");
 const { initializeApp } = require("firebase/app");
 const {
@@ -40,6 +41,14 @@ async function client(email, login = false) {
   return { app, auth, db, uid: user.uid };
 }
 async function run() {
+  const env =
+    await require("@firebase/rules-unit-testing").initializeTestEnvironment({
+      projectId: "demo-folio",
+      firestore: {
+        rules: require("fs").readFileSync("firestore.demo.rules", "utf8"),
+      },
+    });
+  await env.cleanup();
   const email = crypto.randomUUID() + "@example.test";
   const a = await client(email),
     b = await client("other-" + email);
@@ -117,8 +126,8 @@ async function run() {
       Type: "Bills",
       Vendor: "Vendor A",
       Number: "B112",
-      Date: "2026-02-01",
-      "Due date": "2026-02-01",
+      Date: "2026-01-01",
+      "Due date": "2026-01-01",
       Terms: "Due on receipt",
       Source: "Gujarat",
       Destination: "Kerala",
@@ -216,6 +225,17 @@ async function run() {
     await active(),
   );
   assert.equal(status(invoice, await active()).group, "Void");
+  await save(
+    {
+      Type: "Inventory Adjustments",
+      id: "loss",
+      Item: "Cloth",
+      Date: require("../functions/lib/app/delivery.js").todayIST(),
+      "Quantity change": "-1",
+      Reason: "Damage",
+    },
+    await active(),
+  );
   await deny(deleteDoc(path(a, "revised")));
   await deny(
     setDoc(path(a, "revised"), { ...invoice, version: "2", Amount: "1" }),

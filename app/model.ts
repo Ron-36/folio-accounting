@@ -30,7 +30,7 @@ const contact = "Name,Email?,Phone?,GSTIN?,Address?,Payment terms?",
 export const forms: Record<string, string> = {
   Journals: "Date,Number,Debit,Credit,Amount,Reason",
   Items:
-    "Name,SKU,Unit,Rate,Kind?,Cost?,Opening stock?,Reorder level?,Tax %?,HSN/SAC?,Description?,Purchase description?,Preferred vendor?,Tax preference?",
+    "Name,SKU,Unit,Rate,Kind?,Cost?,Opening stock?,Opening date?,Reorder level?,Tax %?,HSN/SAC?,Description?,Purchase description?,Preferred vendor?,Tax preference?",
   Taxes: "Name,Rate",
   Salespersons: "Name",
   "Inventory Adjustments": "Item,Date,Quantity change,Reason",
@@ -45,7 +45,7 @@ export const forms: Record<string, string> = {
   "Recurring Invoices": invoice + "," + repeat,
   "Delivery Challans": "Customer,Number,Date,Destination,Supply,Lines",
   "Payments Received": "Customer,Invoice?," + payment,
-  "Credit Notes": "Customer,Invoice?,Number,Date,Reason,Supply,Lines",
+  "Credit Notes": "Customer,Invoice,Number,Date,Reason,Treatment?,Supply,Lines",
   Vendors: contact + "," + vendorFields,
   Expenses: expense,
   "Recurring Expenses": expense + "," + repeat,
@@ -55,11 +55,11 @@ export const forms: Record<string, string> = {
     ",Source,Destination,Terms,Order number?,Reverse?,Pricing,DiscountMode,Discount?,Withholding?,Percent?,Adjustment?,Attachments?,Custom fields?",
   "Recurring Bills": bill + "," + repeat,
   "Payments Made": "Vendor,Bill?," + payment,
-  "Vendor Credits": "Vendor,Bill?,Number,Date,Reason,Supply,Lines",
+  "Vendor Credits": "Vendor,Bill,Number,Date,Reason,Treatment?,Supply,Lines",
   Documents: "Name,Date,File",
   "Personal profile": "Name,Email,Phone?,Job title?",
   "Company profile":
-    "Name,Email,Phone?,Address?,State?,GSTIN?,Website?,Brand colour?,Invoice footer?,Reminders?,Industry?,Country?,City?,PIN code?,Primary contact?,PAN?,Organisation language?,Communication language?,Time zone?,Currency?,Fiscal year?",
+    "Name,Email,Phone?,Address?,State?,GSTIN?,Website?,Brand colour?,Invoice footer?,Reminders?,Industry?,Country?,City?,PIN code?,Primary contact?,PAN?,Organisation language?,Communication language?,Time zone?,Currency?,Fiscal year?,Closed through?",
 };
 export const categories = [
   "Operations",

@@ -17,7 +17,7 @@ for (const c of await read("")) {
   const journal = await read(root + "/journal"),
     records = await read(root + "/records"),
     audit = await read(root + "/audit");
-  assert.equal(journal.length, 8);
+  assert.equal(journal.length, 9);
   const balances = {};
   for (const entry of journal) {
     let net = 0;
@@ -33,6 +33,9 @@ for (const c of await read("")) {
   assert.equal(balances.Receivables, 25400);
   assert.equal(balances.Payables, -50000);
   assert.equal(balances.Bank, -10800);
+  assert.equal(balances.Inventory, 55000);
+  assert.equal(balances.COGS, 35000);
+  assert.equal(balances.Expenses, 10000);
   assert.equal(
     records.filter((x) => x.fields.Disposition?.stringValue === "Deleted")
       .length,

@@ -1,3 +1,4 @@
+import { postedInvoice } from "./valuation";
 import { draftRecord, restoreDraft } from "./posting";
 import type { FirebaseApp } from "firebase/app";
 import { getAuth } from "firebase/auth";
@@ -11,8 +12,15 @@ import {
   runTransaction,
 } from "firebase/firestore";
 import type { Row } from "./model";
-import { check, entries } from "./books";
+import { check, entries, financial } from "./books";
 
+import { getFunctions, httpsCallable } from "firebase/functions";
+export const demoWrites = process.env.NEXT_PUBLIC_SPARK_DEMO === "1";
+export async function trusted(app: FirebaseApp, data: object) {
+  return (
+    await httpsCallable<object, string>(getFunctions(app), "booksWrite")(data)
+  ).data;
+}
 function context(app: FirebaseApp) {
   const user = getAuth(app).currentUser;
   check(user, "Sign in again");
@@ -24,6 +32,8 @@ export async function createCompany(
   owner?: string,
 ) {
   const { db, uid, email } = context(app);
+  if (!demoWrites)
+    return trusted(app, { action: "create", name, owner: owner || "" });
   const ref = owner
     ? doc(db, "companies", "first-" + uid)
     : doc(collection(db, "companies"));
@@ -73,6 +83,10 @@ export async function changeMember(
     target !== uid && /^[a-zA-Z0-9_-]{20,128}$/.test(target),
     "Enter another Folio account ID",
   );
+  if (!demoWrites) {
+    await trusted(app, { action: "member", id, target, access: role });
+    return;
+  }
   const ref = doc(db, "companies", id),
     batch = writeBatch(db);
   const name = (await getDoc(ref)).data()?.name;
@@ -103,6 +117,7 @@ export async function persist(
   const { db, uid } = context(app),
     ref = doc(db, "companies", id);
   const personal = r.Type === "Personal profile";
+  check(personal || demoWrites, "Use trusted posting");
   const draft = r.Type === "Invoices";
   const stored = draft ? draftRecord(r) : r;
   const target = personal
@@ -130,7 +145,7 @@ export async function persist(
       ? (await tx.get(doc(ref, "records", "draft-" + r.Dispatched))).data()
       : undefined;
     if (source) {
-      const invoice = restoreDraft(source as Row);
+      const invoice = postedInvoice(restoreDraft(source as Row), rows);
       const lines = entries(invoice);
       tx.set(doc(ref, "records", invoice.id), invoice);
       tx.set(doc(ref, "journal", invoice.id), {
@@ -143,7 +158,7 @@ export async function persist(
     if (remove) tx.delete(target);
     else tx.set(target, stored);
     const lines = draft ? [] : entries(r);
-    if (lines.length && r.Type !== "Vendors")
+    if (lines.length && financial.includes(r.Type))
       tx.set(doc(ref, "journal", r.id), { lines, Date: r.Date, Type: r.Type });
     if (template) {
       const source = rows.find(

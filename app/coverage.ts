@@ -38,6 +38,12 @@ export function canRevise(r: Row, rows: Row[]) {
 function quantities(r: Row, masters?: Map<string, Row>) {
   const amounts = new Map<string, number>();
   for (const l of JSON.parse(r.Lines || "[]") as Row[]) {
+    if (
+      r.Stock &&
+      ["Bills", "Vendor Credits"].includes(r.Type) &&
+      l.Account === "Expenses"
+    )
+      continue;
     if (masters && (masters.get(l.Item)?.["HSN/SAC"] || "") !== (l.HSN || ""))
       continue;
     amounts.set(l.Item, (amounts.get(l.Item) || 0) + paise(l.Quantity));
@@ -65,6 +71,7 @@ export function purchaseCoverage(rows: Row[], today = todayIST()) {
   const add = (item: string, n: number) =>
     available.set(item, (available.get(item) || 0) + n);
   for (const x of rows) {
+    if (x.Treatment === "Price adjustment") continue;
     if (x.Type === "Invoices") {
       if (
         cancelled.has(x.id) ||
@@ -182,8 +189,12 @@ export function repeatDraft(source: Row, rows: Row[], today = todayIST()) {
 export function shortageBill(
   rows: Row[],
   issues: ReturnType<ReturnType<typeof purchaseCoverage>>,
+  invoiceDate = todayIST(),
 ): Row {
+  const day = invoiceDate < todayIST() ? invoiceDate : todayIST();
   return {
+    Date: day,
+    "Due date": day,
     Type: "Bills",
     Lines: JSON.stringify(
       issues.map(({ item, short, unit }) => {

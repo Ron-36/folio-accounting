@@ -393,7 +393,9 @@ export function InvoiceView({
                 {canWrite && !issues.some((x) => x.mismatch) && (
                   <Button
                     variant="outline"
-                    onClick={() => createBill(shortageBill(rows, issues))}
+                    onClick={() =>
+                      createBill(shortageBill(rows, issues, r.Date))
+                    }
                   >
                     Create purchase bill
                   </Button>

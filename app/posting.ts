@@ -54,7 +54,7 @@ export function postedRows(rows: Row[]) {
   );
 }
 export function checkPosting(r: Row, rows: Row[]) {
-  if (r.Invoice && !r.Reversal) {
+  if (r.Invoice && !(r.Type === "Credit Notes" && r.Reversal)) {
     const inv = rows.find(
       (i) =>
         i.Type === "Invoices" &&

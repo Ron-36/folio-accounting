@@ -1,7 +1,8 @@
+import { movements } from "./valuation";
 import {
   accounts,
   balances,
-  billPart,
+  linePart,
   entries,
   outstanding,
   paise,
@@ -92,7 +93,7 @@ const table = (headers: string, lines: Cells[], note = ""): Result => ({
   note,
 });
 const profitNote =
-  "Purchases are expensed when posted. Closing inventory is not capitalised.";
+  "Moving-average cost applies to valued goods. Legacy purchases retain their posted expense.";
 function totals(data: [string, number][], label: string) {
   const sums = new Map<string, number>();
   for (const [key, value] of data) sums.set(key, (sums.get(key) || 0) + value);
@@ -135,7 +136,8 @@ export function report(
         "Account|Amount INR",
         [
           ["Revenue", rs(-b.Sales)],
-          ["Purchases", rs(b.Purchases)],
+          ["Purchases and variances", rs(b.Purchases)],
+          ["Cost of goods sold", rs(b.COGS)],
           ["Expenses", rs(b.Expenses)],
           ["Net profit", rs(profit)],
         ],
@@ -147,12 +149,17 @@ export function report(
       return table(
         "Account|Amount INR",
         [
-          ...[...accounts.slice(0, 5), "TDS receivable", "TCS receivable"].map(
-            (k) => [k, rs(a.b[k])],
-          ),
+          ...[
+            ...accounts.slice(0, 5),
+            "Inventory",
+            "Vendor advances",
+            "TDS receivable",
+            "TCS receivable",
+          ].map((k) => [k, rs(a.b[k])]),
           ["Total assets", rs(a.assets)],
           ...[
             ...accounts.slice(5, 9),
+            "Customer advances",
             "TCS payable",
             "TDS payable",
             "RCM payable",
@@ -186,12 +193,18 @@ export function report(
     case "Monthly performance": {
       const months = [...new Set(journal().map((x) => x.date.slice(0, 7)))];
       return table(
-        "Month|Revenue|Purchases|Expenses|Net profit",
+        "Month|Revenue|Purchases and COGS|Expenses|Net profit",
         months.map((m) => {
           const { b, profit } = balances(
             period.filter((x) => x.Date.startsWith(m)),
           );
-          return [m, rs(-b.Sales), rs(b.Purchases), rs(b.Expenses), rs(profit)];
+          return [
+            m,
+            rs(-b.Sales),
+            rs(b.Purchases + b.COGS),
+            rs(b.Expenses),
+            rs(profit),
+          ];
         }),
         profitNote,
       );
@@ -251,13 +264,14 @@ export function report(
           { key: string; unit: string; qty: number; base: number; gst: number }
         >();
       for (const x of commercial)
-        for (const l of JSON.parse(x.Lines) as Row[]) {
+        for (const [i, l] of (JSON.parse(x.Lines) as Row[]).entries()) {
           const key = (hsn ? l.HSN : l.Item) || "Unspecified",
             unit = l.Unit || "",
             id = JSON.stringify([key, unit]);
           const sum = map.get(id) || { key, unit, qty: 0, base: 0, gst: 0 };
-          const t = sale ? tax([l], x.Supply) : billPart(l, x);
-          sum.qty += sign(x) * paise(l.Quantity);
+          const t = linePart(l, x, i);
+          if (x.Treatment !== "Price adjustment")
+            sum.qty += sign(x) * paise(l.Quantity);
           sum.base += sign(x) * t.base;
           sum.gst += sign(x) * (t.cgst + t.sgst + t.igst);
           map.set(id, sum);
@@ -285,11 +299,29 @@ export function report(
         ]),
       );
     case "Estimated stock value": {
+      const valued = asOf.flatMap(movements);
       const costs = new Map(
         rows.filter((x) => x.Type === "Items").map((x) => [x.Name, x.Cost]),
       );
       const lines: Cells[] = inventory(rows, end).items.map(
         ([key, sku, unit, qty]) => {
+          const changes = valued.filter((x) => x.item === key);
+          if (changes.length) {
+            const total = changes.reduce((n, x) => n + x.value, 0);
+            const units = changes.reduce((n, x) => n + x.qty, 0);
+            return [
+              key,
+              sku,
+              unit,
+              qty,
+              units === Math.round(+qty * 100)
+                ? units
+                  ? rs(Math.round((total * 100) / units))
+                  : 0
+                : "Legacy quantity",
+              rs(total),
+            ];
+          }
           const cost = costs.get(String(key));
           return [
             key,
@@ -310,7 +342,7 @@ export function report(
       return table(
         "Item|SKU|Unit|On hand|Unit cost INR|Value INR",
         lines,
-        "Estimate using the current cost saved in Items and quantities at the selected date. Missing costs are excluded. This does not change the ledger.",
+        "Valued items use posted carrying amounts. Unmigrated items use estimated master costs outside the ledger.",
       );
     }
     case "Stock on hand":
@@ -327,7 +359,7 @@ export function report(
         return table(
           "Item|Bought|Net cost|Sold|Revenue|Unit cost|Profit|Margin %",
           data.margins,
-          "Estimate using period average purchase cost or the item cost. Excludes GST.",
+          "Posted COGS where available. Other margins use estimated period or item cost. Excludes GST.",
         );
       return table(
         "Item|SKU|Unit|On hand|Reorder level|Status",

@@ -3,21 +3,21 @@ import { Row, month, date, categories, money } from "./model";
 import { ArrowDownLeft, ArrowUpRight, Wallet, Clock3 } from "lucide-react";
 const colors = ["#07966c", "#7966ee", "#ffb447", "#4ba3ef", "#d9dfe8"];
 export function summary(rows: Row[]) {
-  const sum = (type: string) =>
+  const sum = (type: string, allocated = false) =>
     rows
-      .filter((r) => r.Type === type)
+      .filter((r) => r.Type === type && (!allocated || !r.Advance))
       .reduce((n, r) => n + Math.round(+r.Amount * 100), 0) / 100;
   const income = sum("Payments Received"),
     expense = sum("Expenses") + sum("Payments Made");
   return [
     income,
     expense,
-    sum("Invoices") - income - sum("Credit Notes"),
+    sum("Invoices") - sum("Payments Received", true) - sum("Credit Notes"),
     sum("Bills") +
       rows
         .filter((r) => r.Type === "Vendors")
         .reduce((n, r) => n + Number(r["Opening balance"] || 0), 0) -
-      sum("Payments Made") -
+      sum("Payments Made", true) -
       sum("Vendor Credits"),
   ];
 }

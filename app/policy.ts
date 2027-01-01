@@ -1,3 +1,5 @@
+import { valueStock, postedInvoice } from "./valuation";
+import { credit } from "./credits";
 import { inventory } from "./operations";
 import { postedRows } from "./posting";
 import { todayIST } from "./delivery";
@@ -53,7 +55,7 @@ export function validate(
     "Invalid identifier",
   );
   const old = rows.find((x) => x.id === input.id);
-  check(!old?.Dispatched, "Delivery receipts are locked");
+  check(!old?.Dispatched && !old?.Disposition, "Delivery receipts are locked");
   check(!old || old.Type === t, "Type mismatch");
   check(
     !old || !financial.includes(t),
@@ -95,6 +97,25 @@ export function validate(
     check(["Goods", "Service"].includes(input.Kind), "Choose goods or service");
   if (old && t === "Inventory Adjustments")
     check(false, "Record a correcting adjustment to preserve stock history");
+  const closed =
+    rows.find((x) => x.Type === "Company profile")?.["Closed through"] || "";
+  if (
+    old &&
+    (old.Stock || (old.Type === "Vendors" && old["Opening balance"]))
+  ) {
+    check(
+      !remove &&
+        old.Date ===
+          (t === "Items" ? input["Opening date"] || old.Date : input.Date) &&
+        old["Opening balance"] === input["Opening balance"] &&
+        old.Cost === input.Cost &&
+        (!old.Stock ||
+          (old.Name === input.Name?.trim() &&
+            old["Opening stock"] === input["Opening stock"] &&
+            old.Unit === input.Unit?.trim())),
+      "Opening entries are locked",
+    );
+  }
   if (remove) {
     check(old && !t.endsWith("profile"), "Cannot remove");
     return old;
@@ -126,10 +147,40 @@ export function validate(
       check(
         /^\d{4}-\d\d-\d\d$/.test(v) &&
           new Date(v).toISOString().startsWith(v) &&
-          (k === "Date" || v >= r.Date),
+          (k === "Date" || k === "Opening date" || v >= r.Date),
         "Invalid date",
       );
   }
+  if (t === "Company profile") {
+    const until = r["Closed through"] || "";
+    check(
+      until >= closed &&
+        (!until ||
+          (/^\d{4}-\d\d-\d\d$/.test(until) &&
+            new Date(until).toISOString().startsWith(until) &&
+            until <= todayIST())),
+      "Closed through must be a valid date, cannot move backwards or into the future",
+    );
+  }
+  if (t === "Items" && Number(r["Opening stock"])) {
+    check(r.Kind !== "Service", "Services cannot carry stock");
+    r.Date = r["Opening date"] = r["Opening date"] || old?.Date || todayIST();
+    if (old?.Stock) r.Stock = old.Stock;
+    else if (!old || !Number(old["Opening stock"])) valueStock(r, rows);
+  }
+  if (
+    closed &&
+    (financial.includes(t) ||
+      t === "Inventory Adjustments" ||
+      (r.Stock && !old?.Stock) ||
+      (t === "Vendors" && r["Opening balance"] && !old?.["Opening balance"]))
+  )
+    check(r.Date > closed, "Financial period is closed");
+  if (t === "Journals")
+    check(
+      ![r.Debit, r.Credit].includes("Inventory"),
+      "Use a stock adjustment for Inventory",
+    );
   for (const k of ["Name", "SKU", "Number"])
     if (r[k])
       check(
@@ -198,7 +249,9 @@ export function validate(
       (x) => x.Type === "Invoices" && x.id === input.Dispatched,
     );
     check(!old && ref, "Unknown invoice");
+    check(!closed || ref.Date > closed, "Invoice period is closed");
     requireCoverage(ref, rows);
+    postedInvoice(ref, rows);
     const state = status(ref, rows);
     check(!state.reversal && !state.sent, "Invoice already sent or cancelled");
     check(
@@ -377,6 +430,7 @@ export function validate(
       "Invalid frequency",
     );
   if (r.Category) check(categories.includes(r.Category), "Invalid category");
+  if (t === "Credit Notes" || t === "Vendor Credits") credit(r, rows);
   if (r.Lines) {
     check(
       ["Intra-state", "Inter-state"].includes(r.Supply),
@@ -407,9 +461,53 @@ export function validate(
         (x) => x.Type === k + "s" && x.Number === r[k] && x[party] === r[party],
       );
       check(ref, "Invalid reference");
-      const remaining = outstanding(ref, rows);
+      check(
+        r.Date >= ref.Date,
+        "Allocation date cannot be before the original document",
+      );
+      check(
+        !rows.some((x) => x.Reversal === ref.id && x.Disposition),
+        "Document is cancelled",
+      );
+      const remaining = Math.min(
+        outstanding(ref, rows),
+        outstanding(
+          ref,
+          rows.filter((x) => x.Date <= r.Date),
+        ),
+      );
       check(paise(r.Amount) <= remaining, "Amount exceeds outstanding balance");
     }
+  if (t.startsWith("Payments") && !r.Invoice && !r.Bill) {
+    const sale = t === "Payments Received";
+    check(
+      rows.some(
+        (x) =>
+          x.Type === (sale ? "Customers" : "Vendors") &&
+          x.Name === r[sale ? "Customer" : "Vendor"],
+      ),
+      "Choose a saved party for the advance",
+    );
+    r.Advance = "yes";
+  }
+  if (
+    [
+      "Bills",
+      "Vendor Credits",
+      "Credit Notes",
+      "Inventory Adjustments",
+    ].includes(t)
+  )
+    valueStock(r, rows);
+  if (t === "Vendor Credits" && r.Treatment !== "Price adjustment") {
+    const names = new Set(JSON.parse(r.Lines).map((l: Row) => l.Item));
+    check(
+      !inventory([...postedRows(rows), r], "9999-12-31").movements.some(
+        (x) => names.has(x[1]) && x[0] >= r.Date && Number(x[6]) < 0,
+      ),
+      "Return exceeds available stock",
+    );
+  }
   entries(r);
   return r;
 }

@@ -1,68 +1,48 @@
-# Folio on Spark
+# Folio posting and recovery
 
-The active configuration uses Firebase Authentication, Firestore and optional static Hosting. No Functions deployment, billing account, payment gateway or email service is required. Scheduled tasks, paid checkout and automatic invoice delivery are disabled. Users generate recurring invoices and download PDFs manually.
+## Choose an isolated environment
 
-Run `npm run test:rules` for isolated emulator checks, including blocked cross-company reads, owner registration, profile completion, posting, fresh login and membership changes. For a browser test, start the Auth and Firestore emulators with project ID demo-folio, then run the following in separate terminals.
+- Local preview works without Firebase or billing. Use /register and /demo for disposable data. Browser storage is editable.
+- Spark demo uses a separate development project, NEXT_PUBLIC_SPARK_DEMO=1 and firestore.demo.rules. It is labelled in the workspace. Use only synthetic data and trusted testers. Direct financial writes rely on client checks and can be forged. Keep this project separate from trusted books. The demo rules are never the default. The local rules test loads them only after the protected tests finish.
+- Trusted Firebase mode uses NEXT_PUBLIC_FIREBASE_CONFIG with NEXT_PUBLIC_SPARK_DEMO unset. firestore.rules denies all direct tenant writes, including owner writes. The authenticated booksWrite callable is the only active Functions entry point. functions/src/index.ts remains archived for historical tests. Never deploy its handlers alongside this code. Never point a trusted build at demo rules or treat a frontend switch as access control.
 
-```sh
-NEXT_PUBLIC_FIREBASE_CONFIG='{"projectId":"demo-folio","apiKey":"demo-key","authDomain":"demo-folio.firebaseapp.com"}' npm run dev
-BASE_URL=http://localhost:3000 node scripts/invoice-flow.mjs
-```
-
-The development build command `npm run build:hosting` creates static files in out with the development web configuration. It performs no deployment. Run `npm run build` again before using next start.
-
-## Limits before production
-
-- This version assumes trusted bookkeepers. Rules restrict company access, require the company profile, lock posted rows and require a journal for financial entries. A modified client could submit incorrect amounts, invalid journal details or false activity descriptions. Independently validate posting, audit content and subscription quotas in a trusted backend before accepting paying customers.
-- Keep test data small. The app listens to full company collections, including attachments. Watch Firestore read and storage quotas. Verify backups and restores before accepting valuable records.
-- The new ownership and revision schema is for new workspaces. Migrate and verify existing legacy data separately. Never mix the old callable backend and direct Firestore writes on the same project.
-
----
-
-## Archived billing-based architecture
-
-The following historical instructions describe the previous backend. They do not apply to Spark and the current firebase.json excludes Functions. Do not follow them for this version.
-
-# Deployment and recovery
-
-## Prepare a separate staging project
-
-1. Create a Firebase project with billing enabled, Firestore and email/password authentication. Configure authorized domains. Use separate provider test keys and a test mailbox. Do not reuse a production database for this first rollout.
-2. Add the public Firebase web app configuration to the root .env.local as single-line JSON. Set NEXT_PUBLIC_FIREBASE_CONFIG to that JSON and rebuild. The web app defaults to local demo mode when the variable is absent. Never put private keys into public Next.js variables.
-3. Place non-secret RAZORPAY_KEY_ID, RAZORPAY_PLAN_ID and SENDER values in functions/.env.PROJECT_ID using the actual project ID. Use a monthly Razorpay test plan with the intended INR price and a Resend verified sender. The provider checkout shows the actual price. Review the 120-cycle subscription duration before enabling.
-4. Install dependencies in both folders and authenticate the Firebase CLI. Set PROJECT_ID in your terminal, then configure these Secret Manager entries interactively. Keep the keys out of Git and logs.
+No cloud deployment is needed to test. Run both npm installs per README, then npm run test:rules. For a trusted browser session run these in separate terminals after the tests stop.
 
 ```sh
-npx firebase functions:secrets:set RAZORPAY_KEY_SECRET --project "$PROJECT_ID"
-npx firebase functions:secrets:set RAZORPAY_WEBHOOK_SECRET --project "$PROJECT_ID"
-npx firebase functions:secrets:set RESEND_API_KEY --project "$PROJECT_ID"
-npm test
-npm run test:rules
-npm run build
-npx firebase deploy --only functions,firestore:rules --project "$PROJECT_ID"
+npm --prefix functions run build
+npx firebase emulators:start --project demo-folio --only auth,firestore,functions
 ```
-
-5. Configure Razorpay to deliver subscription.charged, subscription.completed, subscription.expired and subscription.cancelled to the deployed webhook HTTPS URL with the same webhook secret. Check raw-body signature verification, retries, failed payments, cancellation and expiry with test subscriptions. A checkout return alone grants no entitlement. A verified charge sets Pro through current_end. Cancellation keeps the paid period. Resolve stuck pending checkouts against provider records before clearing an abandoned lock. Customer self-service cancellation and refund adjustments need an operational process.
-6. Deploy the web build to a Next.js host. Create accounts, verify emails through Workspace and sign in again. Add verified users by email. Owners manage billing, members, company settings and audit access. Accountants post records. Viewers can read and maintain their own profile. Every client write goes through callable functions. Company records, journals, audit entries and subscription state reject direct client writes.
-7. Confirm test invoices, PDFs, reminder opt-in and payment allocation. Inspect Cloud Scheduler and function logs for the 09:00 Asia/Kolkata job. The sender submits messages to Resend. Inbox delivery and bounces require provider monitoring.
-
-## Recovery
-
-The backup script uses authenticated Google Cloud CLI commands with explicit project selection. Managed backups incur costs. Inspect existing schedules before enabling the daily schedule with 14 days of retention. Use a dedicated drill destination, verify access restrictions, document counts, tenant boundaries and trial balance, then remove the drill database through the cloud console when approved.
 
 ```sh
-export PROJECT_ID=your-staging-project
-bash scripts/backups.sh enable
-bash scripts/backups.sh list
-export BACKUP=projects/your-staging-project/locations/region/backups/backup-id
-bash scripts/backups.sh restore
+NEXT_PUBLIC_FIREBASE_CONFIG='{"projectId":"demo-folio","apiKey":"demo-key","appId":"demo","authDomain":"demo-folio.firebaseapp.com"}' npm run dev
+BASE_URL=http://127.0.0.1:3000 node scripts/invoice-flow.mjs
 ```
 
-Restore creates a separate timestamped database. It does not switch live traffic or overwrite the active database. Back up Authentication, deployment configuration, indexes and secrets separately. Validate a restore before accepting real data.
+On systems without Unix sockets, use firebase emulators:exec for auth,firestore with project demo-folio and run node scripts/local-callable.cjs within its environment. This loopback adapter mounts the callable on port 5001 with token validation. It is for tests only.
 
-## Launch limits
+Cloud Functions deployment requires a billing-enabled Firebase project. Obtain separate approval for billing, deployment, provider setup and any real-data work. In a fresh staging project, build the functions, pair the protected rules with booksWrite, verify isolation and only then switch the client. Do not relax rules to restore access. If staging fails, freeze writes and retain the verified prior books. No provider payments, scheduled mail or checkout are enabled. Staff still send invoices manually.
 
-- Old Firestore users/{uid}/records data stays in place and is inaccessible under the new rules. Export and reconcile it in staging before any upgrade. There is no automatic migration. Existing local demo records continue to use the browser's original storage key.
-- New companies start with 14 trial days, 5 seats and 100 invoices per UTC creation month. Free allows 1 seat and 5 invoices. Pro allows 10 seats and 1,000 invoices. Limits block additional seats and new invoices. Existing teammates retain access after downgrade. Review excess membership, trial abuse controls and rate limits before launch.
-- The initial ledger uses fixed accounts and assumes purchases are expensed. There is no perpetual inventory valuation, period close or statutory GST filing. No e-Way Bills. Review GST treatment, tax eligibility, invoice numbering, rounding and jurisdiction with an accountant. Test PDF font coverage for non-Latin text.
-- Company-wide reads and inline documents up to 650 KB suit small datasets only. Introduce indexed lookups, pagination, private object storage, throttling, App Check and monitoring before scaling. Audit records track activity and IDs, without full before-and-after histories. Customer names remain matching keys.
+## Posting controls
+
+The transaction reads role, company and records, checks the revision, validates source documents, derives journals and writes an audit and revision marker atomically. Concurrent changes require refresh. It reads the whole tenant, so limit use to small workspaces until indexed reads, payload limits, rate limiting, App Check, monitoring and load tests are in place. Invoice drafts become posted records on first dispatch. Revisions retain creation month. Trial is 14 days with five seats and 100 invoices per UTC creation month. Free permits one seat and five invoices. A server-managed paidUntil can enable ten seats and 1,000 invoices. Downgrades block additions and preserve existing access. Review excess memberships manually.
+
+- Link payments to the matching party and document on or after its date. Existing later allocations reserve their amounts. Leaving the reference blank posts a distinct advance against Bank. Customer advances are liabilities and vendor advances are assets. They remain unapplied. There is no automatic later allocation.
+- For returns select the original document, remove unaffected lines and edit quantity. Original GST, supply, discounts and expense allocations apply. Partial returns reverse the difference between the remaining source before and after the return. This assigns residual rounding and fixed adjustments to the last return. Payments and credits cannot exceed the outstanding amount. Use a price adjustment for a per-unit reduction without stock movement. It is limited to simple documents without withholding, rounding or adjustments. Mixing returns and price adjustments on one line is blocked.
+- Goods billed to Purchases debit Inventory at net discounted line cost excluding GST. Expenses lines are consumed immediately. Services never move stock. Fixed document adjustments and rounding stay in Purchases. Issues use perpetual moving average rounded to paise, with the final issue clearing the residual. Sales returns restore original COGS. Vendor returns remove current average cost and post the difference from original cost to Purchases. Vendor price adjustments affect Purchases or Expenses only. Review material variances at close.
+- Enter opening units, cost and opening date in Items. Opening value offsets Capital. Positive adjustments use average cost or saved cost at zero stock. Losses credit Inventory against Expenses. Existing bill coverage remains required for dispatch. Confirm the actual vendor date when using the shortage shortcut. Post in date order per item. Later valued movements block backdating. Same-day issues use posting order.
+- Before closing, reconcile stock quantities and Inventory, open documents, advances, bank, GST, withholding, trial balance and audit. Resolve drafts first. The owner sets Closed through in Company profile. This inclusive lock only advances. It covers posting dates, invoice dispatch and new opening entries. Use open-period corrections. No in-app reopening.
+- GST exports are working papers. Check source snapshots, supplier registrations, place of supply, HSN, credit classifications, exemptions, reverse charge, eligibility against GSTR-2B, document adjustments and rounding with a CA. GSTR-1 document values exclude withholding. The ledger comparison does not determine ITC eligibility. No statutory filing or signoff is included.
+
+## Migration and recovery
+
+Existing journals, browser storage and historical samples are never rewritten. Legacy purchases remain expenses. Historical estimated stock can use current master cost and is outside the ledger. Do not mix legacy units and valued units for production. Start a fresh sample workspace to exercise the new path.
+
+For a migration, freeze the old tenant, independently verify every source, audit and balance, and preserve a read-only archive. Quarantine invalid or missing journals and duplicate references. Rehearse in an isolated new tenant by replaying verified documents chronologically through trusted validation, including dispatch, credits and settlements. Import opening stock once at verified cost. Avoid double counting assets previously expensed. Reconcile prior and new balances with a documented conversion bridge approved by the accountant. Opening-only migration cannot satisfy the purchase-bill dispatch gate. No automated legacy conversion is provided.
+
+Before any real use, arrange approved backups for Firestore, Auth, rules, indexes and configuration. scripts/backups.sh requires explicit project selection, may incur costs and restores into a separate drill database. Never point the application at that database. For a trusted tenant with postings, export independent normalized JSON snapshots at the backup cutoff and from the drill. Each file contains company and four objects keyed by document ID named members, records, journal and audit. Preserve all fields, normalize timestamps identically and keep files outside Git. Run after building functions.
+
+```sh
+node scripts/verify-restore.cjs /secure/before.json /secure/restored.json
+```
+
+This compares snapshots, checks ownership and the revision audit, rebuilds journals and checks stock quantities, carrying value and the balance sheet. It does not parse native backup files. Separately verify user mirrors, login, isolation, attachments and sample reports. Record the recovery point, elapsed time, exceptions and approval before any cutover. Repeat after schema changes. Synthetic tests exercise corruption detection only.

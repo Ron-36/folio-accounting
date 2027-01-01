@@ -1,3 +1,4 @@
+import { movements } from "./valuation";
 import type { Row } from "./model";
 export function check(ok: unknown, message: string): asserts ok {
   if (!ok) throw Error(message);
@@ -92,7 +93,16 @@ export function billTax(lines: Row[], r: Row) {
   };
 }
 export function invoiceTotal(lines: Row[], r: Row) {
-  const t = r.Type === "Bills" ? billTax(lines, r) : tax(lines, r.Supply);
+  if (r.CreditTotals)
+    return JSON.parse(r.CreditTotals) as ReturnType<typeof tax> & {
+      withheld: number;
+      adjustment: number;
+      rounding: number;
+    };
+  const t =
+    r.Type === "Bills" || (r.Type === "Vendor Credits" && r.Pricing)
+      ? billTax(lines, r)
+      : tax(lines, r.Supply);
   const pct = paise(r.Percent || "0");
   check(
     pct <= 10000 && (!r.Withholding || ["TDS", "TCS"].includes(r.Withholding)),
@@ -128,6 +138,10 @@ export const accounts = [
   "TDS payable",
   "TCS receivable",
   "RCM payable",
+  "Inventory",
+  "COGS",
+  "Customer advances",
+  "Vendor advances",
 ];
 export const financial = [
   "Invoices",
@@ -149,7 +163,23 @@ export function entries(r: Row) {
       ref: r.Name + " opening balance",
       id: r.id,
     }));
-  if (!financial.includes(t)) return [];
+  const stock = movements(r).flatMap(
+    (m) =>
+      [
+        ["Inventory", m.value],
+        [m.offset, -m.value],
+      ] as [string, number][],
+  );
+  if (!financial.includes(t))
+    return stock
+      .filter((x) => x[1])
+      .map(([account, value]) => ({
+        account,
+        value,
+        date: r.Date,
+        ref: r.Name || r.Reason,
+        id: r.id,
+      }));
   const amount = paise(r.Amount);
   check(amount > 0, "Amount must be greater than zero");
   let pairs: [string, number][] = [];
@@ -167,16 +197,22 @@ export function entries(r: Row) {
       [prefix + "SGST", -sgst * sign],
       [prefix + "IGST", -igst * sign],
     ];
-    if (t === "Bills") {
-      const cost = (JSON.parse(r.Lines) as Row[])
-        .filter((l) => l.Account === "Expenses")
-        .reduce((sum, l) => sum + billPart(l, r).base, 0);
+    if (!sale) {
+      const cost =
+        (JSON.parse(r.Lines) as Row[]).reduce(
+          (sum, l, i) =>
+            sum + (l.Account === "Expenses" ? linePart(l, r, i).base : 0),
+          0,
+        ) * -sign;
       pairs[1][1] -= cost;
       pairs.push(["Expenses", cost]);
       if (r.Reverse === "yes")
-        pairs.push(["RCM payable", -(cgst + sgst + igst)]);
+        pairs.push(["RCM payable", sign * (cgst + sgst + igst)]);
       if (withheld)
-        pairs.push([withheld < 0 ? "TDS payable" : "TCS receivable", withheld]);
+        pairs.push([
+          withheld < 0 ? "TDS payable" : "TCS receivable",
+          -sign * withheld,
+        ]);
     } else if (withheld)
       pairs.push([
         withheld < 0 ? "TDS receivable" : "TCS payable",
@@ -185,9 +221,9 @@ export function entries(r: Row) {
   } else {
     const [dr, cr] =
       t === "Payments Received"
-        ? ["Bank", "Receivables"]
+        ? ["Bank", r.Advance ? "Customer advances" : "Receivables"]
         : t === "Payments Made"
-          ? ["Payables", "Bank"]
+          ? [r.Advance ? "Vendor advances" : "Payables", "Bank"]
           : t === "Expenses"
             ? ["Expenses", "Bank"]
             : [r.Debit, r.Credit];
@@ -200,6 +236,7 @@ export function entries(r: Row) {
       [cr, -amount],
     ];
   }
+  pairs.push(...stock);
   check(pairs.reduce((s, p) => s + p[1], 0) === 0, "Journal is out of balance");
   return pairs
     .filter((p) => p[1])
@@ -223,11 +260,20 @@ export function balances(rows: Row[]) {
     accounts.slice(start, end).reduce((s, k) => s + b[k], 0);
   return {
     b,
-    assets: sum(0, 5) + b["TDS receivable"] + b["TCS receivable"],
+    assets:
+      b.Inventory +
+      b["Vendor advances"] +
+      sum(0, 5) +
+      b["TDS receivable"] +
+      b["TCS receivable"],
     liabilities:
-      -sum(5, 9) - b["TCS payable"] - b["TDS payable"] - b["RCM payable"],
+      -b["Customer advances"] -
+      sum(5, 9) -
+      b["TCS payable"] -
+      b["TDS payable"] -
+      b["RCM payable"],
     capital: -b.Capital,
-    profit: -sum(10, 13),
+    profit: 0 - b.COGS - sum(10, 13),
   };
 }
 export function nextRun(start: string, frequency: string, index: number) {
@@ -283,4 +329,15 @@ export function outstanding(r: Row, rows: Row[]) {
       )
       .reduce((s, x) => s + paise(x.Amount), 0)
   );
+}
+
+export function linePart(
+  l: Row,
+  r: Row,
+  i: number,
+): Pick<ReturnType<typeof tax>, "base" | "cgst" | "sgst" | "igst"> {
+  if (r.CreditParts) return JSON.parse(r.CreditParts)[i];
+  return r.Type === "Bills" || r.Type === "Vendor Credits"
+    ? billPart(l, r)
+    : tax([l], r.Supply);
 }

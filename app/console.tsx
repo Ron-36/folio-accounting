@@ -1,4 +1,5 @@
 "use client";
+import { demoWrites } from "./spark";
 import { Guide, Setup, History, translator } from "./guidance";
 import { Globe } from "lucide-react";
 import { useEffect, useState } from "react";
@@ -316,7 +317,13 @@ export default function Home({
             <span>
               {person}
               <small>
-                {app ? w.role : prefix ? "Local preview" : "Demo workspace"}
+                {app
+                  ? demoWrites
+                    ? "Spark demo · test data only"
+                    : w.role
+                  : prefix
+                    ? "Local preview"
+                    : "Demo workspace"}
               </small>
             </span>
             <ChevronDown />
