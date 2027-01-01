@@ -33,6 +33,16 @@ try {
     for (const width of [320, 375, 480, 768, 1024, 1150, 1151, 1366]) {
       await p.setViewportSize({ width, height: 820 });
       if (selector === ".invoiceList") {
+        assert(
+          await p
+            .locator(".invoiceGrid")
+            .evaluateAll((grids) =>
+              grids.every(
+                (grid) => grid.innerText === grid.innerText.toUpperCase(),
+              ),
+            ),
+          "Uppercase invoice text at " + width,
+        );
         const name = p.locator(".invoiceRow > strong").first();
         assert.equal(
           await name.evaluate((el) => getComputedStyle(el).fontSize),

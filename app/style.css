@@ -1240,7 +1240,14 @@ header button:nth-child(3) {
 .invoiceFilters small {
   margin-left: auto;
 }
+.table:has(.invoiceList) h3,
+.invoiceList,
+.invoiceList select,
+.invoiceList option {
+  text-transform: uppercase;
+}
 .invoiceGrid {
+  text-transform: uppercase;
   display: grid;
   grid-template-columns: 18px 1fr 1fr 1.5fr 1.45fr 1fr 1.15fr 1.15fr;
   gap: 12px;
@@ -1259,6 +1266,7 @@ header button:nth-child(3) {
   text-align: right;
 }
 .invoiceGrid button {
+  text-transform: inherit;
   padding: 0;
   font: inherit;
   text-align: left;
@@ -1276,7 +1284,6 @@ header button:nth-child(3) {
   color: #5a6a81;
   font-size: 11px;
   font-weight: 600;
-  text-transform: uppercase;
   letter-spacing: 0.025em;
 }
 .invoiceRow {
