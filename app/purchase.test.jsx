@@ -93,3 +93,29 @@ test("saved vendor and item drive bill defaults", () => {
 });
 test("rejects an altered bill code", () =>
   expect(() => post({}, { ...line, HSN: "7878" })).toThrow(/HSN/));
+test.each([
+  {},
+  { Reverse: "yes", Withholding: "TDS", Percent: "2", Adjustment: "-1" },
+  { Pricing: "Tax inclusive", Withholding: "TCS", Percent: "1" },
+])("vendor credit clears discounted expenses %j", (options) => {
+  const bill = post(
+    { ...options, DiscountMode: "Line discount" },
+    { ...line, Discount: "10", Account: "Expenses" },
+  );
+  const credit = validate(
+    {
+      id: "return",
+      Type: "Vendor Credits",
+      Bill: "B1",
+      Vendor: bill.Vendor,
+      Date: bill.Date,
+      Number: "C1",
+      Reason: "Return",
+      Supply: bill.Supply,
+      Lines: bill.Lines,
+    },
+    [...rows, bill],
+    "Owner",
+  );
+  expect(Object.values(balances([bill, credit]).b).every((n) => !n)).toBe(true);
+});

@@ -1,7 +1,7 @@
 import {
   accounts,
   balances,
-  billPart,
+  linePart,
   entries,
   outstanding,
   paise,
@@ -251,13 +251,14 @@ export function report(
           { key: string; unit: string; qty: number; base: number; gst: number }
         >();
       for (const x of commercial)
-        for (const l of JSON.parse(x.Lines) as Row[]) {
+        for (const [i, l] of (JSON.parse(x.Lines) as Row[]).entries()) {
           const key = (hsn ? l.HSN : l.Item) || "Unspecified",
             unit = l.Unit || "",
             id = JSON.stringify([key, unit]);
           const sum = map.get(id) || { key, unit, qty: 0, base: 0, gst: 0 };
-          const t = sale ? tax([l], x.Supply) : billPart(l, x);
-          sum.qty += sign(x) * paise(l.Quantity);
+          const t = linePart(l, x, i);
+          if (x.Treatment !== "Price adjustment")
+            sum.qty += sign(x) * paise(l.Quantity);
           sum.base += sign(x) * t.base;
           sum.gst += sign(x) * (t.cgst + t.sgst + t.igst);
           map.set(id, sum);

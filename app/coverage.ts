@@ -65,6 +65,7 @@ export function purchaseCoverage(rows: Row[], today = todayIST()) {
   const add = (item: string, n: number) =>
     available.set(item, (available.get(item) || 0) + n);
   for (const x of rows) {
+    if (x.Treatment === "Price adjustment") continue;
     if (x.Type === "Invoices") {
       if (
         cancelled.has(x.id) ||

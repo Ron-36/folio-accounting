@@ -45,7 +45,7 @@ export const forms: Record<string, string> = {
   "Recurring Invoices": invoice + "," + repeat,
   "Delivery Challans": "Customer,Number,Date,Destination,Supply,Lines",
   "Payments Received": "Customer,Invoice?," + payment,
-  "Credit Notes": "Customer,Invoice?,Number,Date,Reason,Supply,Lines",
+  "Credit Notes": "Customer,Invoice,Number,Date,Reason,Treatment?,Supply,Lines",
   Vendors: contact + "," + vendorFields,
   Expenses: expense,
   "Recurring Expenses": expense + "," + repeat,
@@ -55,7 +55,7 @@ export const forms: Record<string, string> = {
     ",Source,Destination,Terms,Order number?,Reverse?,Pricing,DiscountMode,Discount?,Withholding?,Percent?,Adjustment?,Attachments?,Custom fields?",
   "Recurring Bills": bill + "," + repeat,
   "Payments Made": "Vendor,Bill?," + payment,
-  "Vendor Credits": "Vendor,Bill?,Number,Date,Reason,Supply,Lines",
+  "Vendor Credits": "Vendor,Bill,Number,Date,Reason,Treatment?,Supply,Lines",
   Documents: "Name,Date,File",
   "Personal profile": "Name,Email,Phone?,Job title?",
   "Company profile":

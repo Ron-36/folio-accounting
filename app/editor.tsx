@@ -1,7 +1,8 @@
+import { credit } from "./credits";
 import { useGuide } from "./guidance";
 import { isPosted } from "./posting";
 import { states, terms, taxes } from "./india";
-import { outstanding, accounts, tax, financial } from "./books";
+import { outstanding, accounts, tax, invoiceTotal, financial } from "./books";
 import { useState } from "react";
 import { Row, total, money, forms, date, categories } from "./model";
 import { Button } from "./button";
@@ -21,6 +22,7 @@ export function Editor({
   readonly?: boolean;
 }) {
   const { Type } = initial;
+  const isCredit = ["Credit Notes", "Vendor Credits"].includes(Type);
   const { t } = useGuide();
   const [problem, warn] = useState("");
   const [r, set] = useState<Row>({
@@ -38,6 +40,7 @@ export function Editor({
       ...(Type === "Customers"
         ? { "Customer type": "Business", Language: "English" }
         : {}),
+      ...(isCredit ? { Treatment: "Return" } : {}),
       Date: date(),
       Supply: "Intra-state",
       ...initial,
@@ -48,6 +51,7 @@ export function Editor({
     [busy, lock] = useState(false);
   const list = (type: string) => rows.filter((x) => x.Type === type);
   const choices: Record<string, string[]> = {
+    Treatment: ["Return", "Price adjustment"],
     Kind: ["Goods", "Service"],
     Item: list("Items")
       .filter((x) => x.Kind !== "Service")
@@ -167,6 +171,13 @@ export function Editor({
               return (
                 <article key={k}>
                   <h3>Line items</h3>
+                  {isCredit && (
+                    <p>
+                      Choose the original document. Remove unaffected lines and
+                      enter the quantity being credited. For a price adjustment
+                      enter the reduction per unit. Stock stays unchanged.
+                    </p>
+                  )}
                   {lines.map((line, i) => (
                     <div className="line" key={i}>
                       {["Item", "Quantity", "Rate", "Tax"].map((f) => (
@@ -226,7 +237,11 @@ export function Editor({
                     </Button>
                     {(() => {
                       try {
-                        const t = tax(lines, r.Supply);
+                        const preview = { ...r, Lines: JSON.stringify(lines) };
+                        if (isCredit) credit(preview, rows);
+                        const t = isCredit
+                          ? invoiceTotal(JSON.parse(preview.Lines), preview)
+                          : tax(lines, r.Supply);
                         return (
                           <b>
                             {t.igst
@@ -257,7 +272,26 @@ export function Editor({
               value: r[k] || "",
               onChange: (
                 e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>,
-              ) =>
+              ) => {
+                if (isCredit && (k === "Invoice" || k === "Bill")) {
+                  const source = list(k + "s").find(
+                    (x) => x.Number === e.target.value,
+                  );
+                  if (source) {
+                    update(
+                      JSON.parse(source.Lines).map((l: Row, i: number) => ({
+                        ...l,
+                        SourceLine: String(i),
+                      })),
+                    );
+                    set({
+                      ...r,
+                      [k]: source.Number,
+                      Supply: source.Supply || "Intra-state",
+                    });
+                    return;
+                  }
+                }
                 set({
                   ...r,
                   [k]: e.target.value,
@@ -279,7 +313,8 @@ export function Editor({
                     : k === "Vendor"
                       ? { Bill: "", Amount: "" }
                       : {}),
-                }),
+                });
+              },
             };
             return (
               <label key={k}>

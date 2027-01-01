@@ -1,6 +1,6 @@
 import { Row } from "./model";
 import {
-  billPart,
+  linePart,
   entries,
   invoiceTotal,
   outstanding,
@@ -57,16 +57,18 @@ export function inventory(rows: Row[], end = todayIST(), start = "") {
       let delta = 0;
       if (adjustment && r.Item === item.Name) delta = +r["Quantity change"];
       if (!adjustment)
-        for (const l of docLines(r).filter((l) => l.Item === item.Name)) {
-          const units = Number(l.Quantity) * sign;
+        for (const [i, l] of docLines(r).entries()) {
+          if (l.Item !== item.Name) continue;
+          const units =
+            r.Treatment === "Price adjustment" ? 0 : Number(l.Quantity) * sign;
           delta += purchase ? units : -units;
           if (r.Date >= start) {
             if (purchase) {
               bought += units;
-              cost += sign * billPart(l, r).base;
+              cost += sign * linePart(l, r, i).base;
             } else {
               sold += units;
-              revenue += sign * tax([l]).base;
+              revenue += sign * linePart(l, r, i).base;
             }
           }
         }
@@ -288,7 +290,7 @@ export function gstr(rows: Row[], start: string, end: string) {
           : "B2CS";
     const lines = docLines(r);
     for (const [i, l] of lines.entries()) {
-      const t = tax([l], r.Supply);
+      const t = linePart(l, r, i);
       data.push([
         section,
         r.Number,

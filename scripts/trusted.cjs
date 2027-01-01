@@ -44,11 +44,11 @@ async function test() {
     lines: [{ value: 10000 }, { value: -1 }],
   };
   await assert.rejects(save(input, "stranger"), /Permission/);
-  await org.doc("members/bookkeeper").set({ role: "Accountant" });
+  await org.collection("members").doc("bookkeeper").set({ role: "Accountant" });
   await assert.rejects(save({ ...input, Amount: "0" }, "bookkeeper"));
   await save(input, "bookkeeper");
   await assert.rejects(save(input), /locked/);
-  const journal = (await org.doc("journal/expense").get()).data();
+  const journal = (await org.collection("journal").doc("expense").get()).data();
   assert.deepEqual(
     journal.lines.map((x) => x.value),
     [10000, -10000],
@@ -56,7 +56,8 @@ async function test() {
   assert.equal(
     (
       await org
-        .doc("audit/" + (await records.doc("_revision").get()).get("token"))
+        .collection("audit")
+        .doc((await records.doc("_revision").get()).get("token"))
         .get()
     ).get("actor"),
     "bookkeeper",
