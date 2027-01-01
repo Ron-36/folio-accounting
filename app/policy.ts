@@ -1,5 +1,6 @@
 import { valueStock, postedInvoice } from "./valuation";
 import { credit } from "./credits";
+import { checkLink, validateClaim, debitType, linkedCredit } from "./debit";
 import { units, codes } from "./units";
 import { inventory } from "./operations";
 import { postedRows } from "./posting";
@@ -56,6 +57,8 @@ export function validate(
     "Invalid identifier",
   );
   const old = rows.find((x) => x.id === input.id);
+  if (old && t === debitType)
+    check(!linkedCredit(old, rows), "A matched debit note is locked");
   check(!old?.Dispatched && !old?.Disposition, "Delivery receipts are locked");
   check(!old || old.Type === t, "Type mismatch");
   check(
@@ -436,6 +439,8 @@ export function validate(
       "Invalid frequency",
     );
   if (r.Category) check(categories.includes(r.Category), "Invalid category");
+  if (t === debitType) return validateClaim(r, rows);
+  if (t === "Vendor Credits") checkLink(r, rows);
   if (t === "Credit Notes" || t === "Vendor Credits") credit(r, rows);
   if (r.Lines) {
     check(

@@ -19,6 +19,7 @@ export const sales = [
     "Bills",
     "Recurring Bills",
     "Payments Made",
+    "Vendor Debit Notes",
     "Vendor Credits",
   ];
 const contact = "Name,Email?,Phone?,GSTIN?,Address?,Payment terms?",
@@ -55,7 +56,9 @@ export const forms: Record<string, string> = {
     ",Source,Destination,Terms,Order number?,Reverse?,Pricing,DiscountMode,Discount?,Withholding?,Percent?,Adjustment?,Attachments?,Custom fields?",
   "Recurring Bills": bill + "," + repeat,
   "Payments Made": "Vendor,Bill?," + payment,
-  "Vendor Credits": "Vendor,Bill,Number,Date,Reason,Treatment?,Supply,Lines",
+  "Vendor Debit Notes": "Vendor,Bill,Number,Date,Reason,Treatment,Supply,Lines",
+  "Vendor Credits":
+    "Vendor,Bill,Number,Date,Reason,Treatment?,Supply,Lines,DebitNote?",
   Documents: "Name,Date,File",
   "Personal profile": "Name,Email,Phone?,Job title?",
   "Company profile":

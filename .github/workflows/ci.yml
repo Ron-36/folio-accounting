@@ -47,6 +47,7 @@ jobs:
           node scripts/units.mjs
           node scripts/invoice-flow.mjs
           node scripts/purchases.mjs
+          node scripts/debit.mjs
           node scripts/status.mjs
           node scripts/operations.mjs
           node scripts/reports.mjs

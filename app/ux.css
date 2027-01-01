@@ -457,3 +457,32 @@
 .night .invoiceState [data-state="Upcoming"] + small {
   color: #9ecaff;
 }
+.debitView,
+.debitView form {
+  display: grid;
+  gap: 14px;
+  overflow-wrap: anywhere;
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
+}
+.debitView .between {
+  flex-wrap: wrap;
+}
+.debitView .flex {
+  flex-wrap: wrap;
+}
+.debitView .party {
+  margin: 0;
+}
+.debitView label.flex {
+  flex-wrap: nowrap;
+}
+.debitView label input[type="checkbox"] {
+  flex: none;
+  width: 18px;
+  height: 18px;
+}
+.claimTotal {
+  line-height: 1.7;
+  overflow-wrap: anywhere;
+}

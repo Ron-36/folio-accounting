@@ -1,4 +1,6 @@
 "use client";
+import { DebitView } from "./debit-view";
+import { debitType, pendingNote, sourceLines, linkedCredit } from "./debit";
 import { ItemList } from "./item-list";
 import { demoWrites } from "./spark";
 import { Guide, Setup, History, translator } from "./guidance";
@@ -652,7 +654,7 @@ export default function Home({
                             <tr>
                               {[
                                 "Name",
-                                "Type",
+                                page === debitType ? "Status" : "Type",
                                 "Date",
                                 "Reference",
                                 ...(page === "Bills"
@@ -703,7 +705,13 @@ export default function Home({
                                           r.Category}
                                       </button>
                                     </td>
-                                    <td>{title(r.Type)}</td>
+                                    <td>
+                                      {r.Type === debitType
+                                        ? linkedCredit(r, rows)
+                                          ? "Credit recorded"
+                                          : "Pending supplier credit"
+                                        : title(r.Type)}
+                                    </td>
                                     <td>{r.Date || "—"}</td>
                                     <td>
                                       {r.Number ||
@@ -726,8 +734,10 @@ export default function Home({
                                       </>
                                     )}
                                     <td>
-                                      {r.Amount || r.Rate
-                                        ? money(+(r.Amount || r.Rate))
+                                      {r.Amount || r.Rate || r.Claim
+                                        ? money(
+                                            +(r.Amount || r.Rate || r.Claim),
+                                          )
                                         : r["Quantity change"] || "—"}
                                     </td>
                                   </tr>
@@ -823,6 +833,21 @@ export default function Home({
               ) : modal === "Workspace" ? (
                 <Admin w={w} close={() => open("")} />
               ) : modal === "editor" &&
+                editing.Type === debitType &&
+                editing.id ? (
+                <DebitView
+                  note={rows.find((x) => x.id === editing.id) || editing}
+                  rows={rows}
+                  canWrite={canWrite}
+                  close={() => open("")}
+                  open={(r) => editor(r.Type, r)}
+                  save={async (row, remove) => {
+                    await w.save(row, remove);
+                    open("");
+                    search("");
+                  }}
+                />
+              ) : modal === "editor" &&
                 editing.Type === "Invoices" &&
                 editing.id ? (
                 <InvoiceView
@@ -836,6 +861,27 @@ export default function Home({
                 />
               ) : modal === "editor" ? (
                 <>
+                  {editing.id && editing.Type === "Bills" && canWrite && (
+                    <Button
+                      variant="outline"
+                      onClick={() =>
+                        editor(
+                          debitType,
+                          pendingNote(editing, rows) || {
+                            Type: debitType,
+                            Vendor: editing.Vendor,
+                            Bill: editing.Number,
+                            Supply: editing.Supply || "Intra-state",
+                            Lines: JSON.stringify(sourceLines(editing)),
+                          },
+                        )
+                      }
+                    >
+                      {pendingNote(editing, rows)
+                        ? "View pending debit note"
+                        : "Create debit note"}
+                    </Button>
+                  )}
                   {editing.id && financial.includes(editing.Type) && (
                     <p>
                       Posted · Use a credit or correcting journal for changes.

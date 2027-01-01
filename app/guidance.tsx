@@ -35,6 +35,7 @@ const words: Record<string, [string, string]> = {
   "Sales Orders": ["बिक्री आदेश", "વેચાણ ઓર્ડર"],
   "Purchase Orders": ["खरीद आदेश", "ખરીદી ઓર્ડર"],
   "Credit Notes": ["क्रेडिट नोट", "ક્રેડિટ નોટ"],
+  "Vendor Debit Notes": ["विक्रेता डेबिट नोट", "વિક્રેતા ડેબિટ નોટ"],
   "Vendor Credits": ["विक्रेता क्रेडिट", "વિક્રેતા ક્રેડિટ"],
   "Recurring Invoices": ["आवर्ती चालान", "આવર્તક ઇન્વૉઇસ"],
   "Recurring Bills": ["आवर्ती बिल", "આવર્તક બિલ"],

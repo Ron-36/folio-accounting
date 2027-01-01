@@ -1,3 +1,5 @@
+import { claimTotals, debitType, nextDebit, sourceLines } from "./debit";
+import { todayIST } from "./delivery";
 import { UnitSettings } from "./unit-picker";
 import { units } from "./units";
 import { credit } from "./credits";
@@ -26,7 +28,8 @@ export function Editor({
   readonly?: boolean;
 }) {
   const { Type } = initial;
-  const isCredit = ["Credit Notes", "Vendor Credits"].includes(Type);
+  const debit = Type === debitType;
+  const isCredit = debit || ["Credit Notes", "Vendor Credits"].includes(Type);
   const { t, owner } = useGuide();
   const [configure, showUnits] = useState(false);
   const [problem, warn] = useState("");
@@ -48,6 +51,9 @@ export function Editor({
       ...(isCredit ? { Treatment: "Return" } : {}),
       Date: date(),
       Supply: "Intra-state",
+      ...(debit
+        ? { Date: todayIST(), Number: nextDebit(todayIST(), rows) }
+        : {}),
       ...initial,
     }),
     [lines, update] = useState<Row[]>(
@@ -110,7 +116,7 @@ export function Editor({
       .filter(
         (x) =>
           x.Vendor === r.Vendor &&
-          (x.Number === initial.Bill || outstanding(x, rows) > 0),
+          (debit || x.Number === initial.Bill || outstanding(x, rows) > 0),
       )
       .map((x) => x.Number),
   };
@@ -191,6 +197,13 @@ export function Editor({
           You can only move it forward.
         </p>
       )}
+      {debit && (
+        <p>
+          Use a return for goods sent back, or a price adjustment for an
+          overcharge. Saving a buyer’s claim leaves stock, GST and payables
+          unchanged until you record the supplier credit.
+        </p>
+      )}
       <fieldset className="fields" disabled={readonly}>
         {(Type === "Items"
           ? "Name,Kind,Unit?,HSN/SAC?,Tax preference?,Description?"
@@ -204,6 +217,7 @@ export function Editor({
                 (k === "HSN/SAC" && r.Kind !== "Service") ||
                 (Type === "Company profile" &&
                   ["Address", "State"].includes(k));
+            if (k === "DebitNote" || (debit && k === "Supply")) return null;
             if (k === "Reminders" || k === "Units") return null;
             if (Type === "Items" && k === "Kind")
               return (
@@ -280,9 +294,22 @@ export function Editor({
                     <div className="line" key={i}>
                       {["Item", "Quantity", "Rate", "Tax"].map((f) => (
                         <label key={f}>
-                          {f === "Tax" ? "GST %" : f}
+                          {debit &&
+                          f === "Rate" &&
+                          r.Treatment === "Price adjustment"
+                            ? "Reduction per unit"
+                            : f === "Tax"
+                              ? "GST %"
+                              : f}
                           <input
                             required
+                            readOnly={
+                              debit &&
+                              (f === "Item" ||
+                                f === "Tax" ||
+                                (f === "Rate" &&
+                                  r.Treatment !== "Price adjustment"))
+                            }
                             list={f === "Item" ? "Items" : undefined}
                             type={f === "Item" ? "text" : "number"}
                             step=".01"
@@ -326,16 +353,34 @@ export function Editor({
                     </div>
                   ))}
                   <div className="between">
-                    <Button
-                      type="button"
-                      variant="outline"
-                      onClick={() => update([...lines, blank])}
-                    >
-                      + Add line
-                    </Button>
+                    {!debit && (
+                      <Button
+                        type="button"
+                        variant="outline"
+                        onClick={() => update([...lines, blank])}
+                      >
+                        + Add line
+                      </Button>
+                    )}
                     {(() => {
                       try {
                         const preview = { ...r, Lines: JSON.stringify(lines) };
+                        if (debit) {
+                          const a = claimTotals(preview, rows).amounts;
+                          return (
+                            <div className="claimTotal">
+                              Base {money(a.base / 100)} ·{" "}
+                              {a.igst
+                                ? "IGST " + money(a.igst / 100)
+                                : "CGST " +
+                                  money(a.cgst / 100) +
+                                  " · SGST " +
+                                  money(a.sgst / 100)}
+                              <br />
+                              <b>Claim total {money(a.gross / 100)}</b>
+                            </div>
+                          );
+                        }
                         if (isCredit) credit(preview, rows);
                         const t = isCredit
                           ? invoiceTotal(JSON.parse(preview.Lines), preview)
@@ -371,15 +416,49 @@ export function Editor({
               onChange: (
                 e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>,
               ) => {
+                if (debit) {
+                  const v = e.target.value;
+                  if (k === "Vendor" || (k === "Bill" && !v)) {
+                    update([blank]);
+                    set({ ...r, [k]: v, Bill: "" });
+                    return;
+                  }
+                  if (
+                    k === "Date" &&
+                    !initial.id &&
+                    v &&
+                    r.Number === nextDebit(r.Date, rows)
+                  ) {
+                    set({ ...r, Date: v, Number: nextDebit(v, rows) });
+                    return;
+                  }
+                  if (k === "Treatment" && r.Bill) {
+                    const b = list("Bills").find(
+                      (x) => x.Number === r.Bill && x.Vendor === r.Vendor,
+                    );
+                    if (b)
+                      update(
+                        sourceLines(b).map((l) => ({
+                          ...l,
+                          Rate: v === "Price adjustment" ? "" : l.Rate,
+                        })),
+                      );
+                  }
+                }
                 if (isCredit && (k === "Invoice" || k === "Bill")) {
                   const source = list(k + "s").find(
-                    (x) => x.Number === e.target.value,
+                    (x) =>
+                      x.Number === e.target.value &&
+                      (!debit || x.Vendor === r.Vendor),
                   );
                   if (source) {
                     update(
                       JSON.parse(source.Lines).map((l: Row, i: number) => ({
                         ...l,
                         SourceLine: String(i),
+                        ...(debit && r.Treatment === "Price adjustment"
+                          ? { Rate: "" }
+                          : {}),
                       })),
                     );
                     set({
@@ -416,13 +495,15 @@ export function Editor({
             };
             return (
               <label key={k}>
-                {k === "Kind"
-                  ? "Item type"
-                  : k === "Address" && Type === "Customers"
-                    ? "Billing address"
-                    : k === "Rate" && Type === "Taxes"
-                      ? "Tax rate (%)"
-                      : t(k)}
+                {debit && k === "Number"
+                  ? "Debit note number"
+                  : k === "Kind"
+                    ? "Item type"
+                    : k === "Address" && Type === "Customers"
+                      ? "Billing address"
+                      : k === "Rate" && Type === "Taxes"
+                        ? "Tax rate (%)"
+                        : t(k)}
                 {required ? " *" : ""}
                 {choices[k] ? (
                   <select {...props}>

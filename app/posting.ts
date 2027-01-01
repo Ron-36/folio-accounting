@@ -1,7 +1,7 @@
 import type { Row } from "./model";
 import { check } from "./books";
 
-function financialYear(day: string) {
+export function financialYear(day: string) {
   const year = Number(day.slice(0, 4)) - (Number(day.slice(5, 7)) < 4 ? 1 : 0);
   return [String(year).slice(-2), String(year + 1).slice(-2)].join("-");
 }
@@ -50,7 +50,10 @@ export function postedRows(rows: Row[]) {
   );
   return rows.filter(
     (r) =>
-      r.Disposition !== "Deleted" && !removed.has(r.id) && isPosted(r, rows),
+      r.Type !== "Vendor Debit Notes" &&
+      r.Disposition !== "Deleted" &&
+      !removed.has(r.id) &&
+      isPosted(r, rows),
   );
 }
 export function checkPosting(r: Row, rows: Row[]) {
