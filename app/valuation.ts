@@ -111,7 +111,7 @@ export function valueStock(r: Row, rows: Row[]) {
 }
 
 export function postedInvoice(invoice: Row, rows: Row[]) {
-  const result = { ...invoice };
+  const result: Row = { ...invoice, PostedAt: String(Date.now()) };
   valueStock(result, rows);
   return result;
 }

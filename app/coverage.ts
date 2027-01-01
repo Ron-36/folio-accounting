@@ -189,8 +189,12 @@ export function repeatDraft(source: Row, rows: Row[], today = todayIST()) {
 export function shortageBill(
   rows: Row[],
   issues: ReturnType<ReturnType<typeof purchaseCoverage>>,
+  invoiceDate = todayIST(),
 ): Row {
+  const day = invoiceDate < todayIST() ? invoiceDate : todayIST();
   return {
+    Date: day,
+    "Due date": day,
     Type: "Bills",
     Lines: JSON.stringify(
       issues.map(({ item, short, unit }) => {

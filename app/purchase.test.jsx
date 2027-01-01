@@ -119,7 +119,6 @@ test.each([
   );
   expect(Object.values(balances([bill, credit]).b).every((n) => !n)).toBe(true);
 });
-import { postedInvoice } from "./valuation";
 import { report } from "./report-data";
 import { inventory } from "./operations";
 test("stock asset, moving average, sale, return and loss roll forward", () => {
@@ -127,7 +126,7 @@ test("stock asset, moving average, sale, return and loss roll forward", () => {
     two = { ...post({ Number: "B2" }, { ...line, Rate: "200" }), id: "second" };
   const books = [...rows, one, two];
   expect(balances(books)).toMatchObject({ profit: 0, b: { Inventory: 60000 } });
-  const sale = postedInvoice(
+  const sale = require("./valuation").postedInvoice(
     {
       Type: "Invoices",
       id: "sale",
@@ -228,4 +227,38 @@ test("opening stock, adjustment and period lock", () => {
   expect(() =>
     validate({ ...company, "Closed through": "" }, [company], "Owner"),
   ).toThrow(/backwards/);
+});
+test("vendor return cannot take units already issued", () => {
+  const bill = post();
+  const sale = require("./valuation").postedInvoice(
+    {
+      Type: "Invoices",
+      Customer: "X",
+      Number: "I",
+      Date: bill.Date,
+      Supply: bill.Supply,
+      Amount: "236",
+      Lines: bill.Lines,
+      SentAt: "1",
+      id: "sold",
+    },
+    [...rows, bill],
+  );
+  expect(() =>
+    validate(
+      {
+        Type: "Vendor Credits",
+        id: "vc",
+        Bill: "B1",
+        Vendor: bill.Vendor,
+        Number: "VC",
+        Reason: "Return",
+        Date: bill.Date,
+        Supply: bill.Supply,
+        Lines: bill.Lines,
+      },
+      [...rows, bill, sale],
+      "Owner",
+    ),
+  ).toThrow(/stock/);
 });

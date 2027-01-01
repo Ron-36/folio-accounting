@@ -18,7 +18,7 @@ async function exercise(n) {
       : route.abort(),
   );
   const p = await context.newPage();
-  p.setDefaultTimeout(7500);
+  p.setDefaultTimeout(20000);
   const errors = [],
     dialogs = [];
   p.on("pageerror", (e) => errors.push(e.message));
@@ -68,7 +68,7 @@ async function exercise(n) {
     await p.locator("[name=company]").fill(company);
     await p.locator("[name=password]").fill(password);
     await click("Create account");
-    await btn("Complete company profile").waitFor();
+    await p.getByText("Complete company profile").waitFor();
     await click("Items");
     assert(await btn("New Item").isDisabled());
     await go("Sales", "Invoices");

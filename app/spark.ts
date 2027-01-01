@@ -12,7 +12,7 @@ import {
   runTransaction,
 } from "firebase/firestore";
 import type { Row } from "./model";
-import { check, entries } from "./books";
+import { check, entries, financial } from "./books";
 
 import { getFunctions, httpsCallable } from "firebase/functions";
 export const demoWrites = process.env.NEXT_PUBLIC_SPARK_DEMO === "1";
@@ -158,7 +158,7 @@ export async function persist(
     if (remove) tx.delete(target);
     else tx.set(target, stored);
     const lines = draft ? [] : entries(r);
-    if (lines.length && r.Type !== "Vendors")
+    if (lines.length && financial.includes(r.Type))
       tx.set(doc(ref, "journal", r.id), { lines, Date: r.Date, Type: r.Type });
     if (template) {
       const source = rows.find(

@@ -225,6 +225,17 @@ async function run() {
     await active(),
   );
   assert.equal(status(invoice, await active()).group, "Void");
+  await save(
+    {
+      Type: "Inventory Adjustments",
+      id: "loss",
+      Item: "Cloth",
+      Date: require("../functions/lib/app/delivery.js").todayIST(),
+      "Quantity change": "-1",
+      Reason: "Damage",
+    },
+    await active(),
+  );
   await deny(deleteDoc(path(a, "revised")));
   await deny(
     setDoc(path(a, "revised"), { ...invoice, version: "2", Amount: "1" }),

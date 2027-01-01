@@ -56,7 +56,7 @@ export function Editor({
     Item: list("Items")
       .filter((x) => x.Kind !== "Service")
       .map((x) => x.Name),
-    ...(Type.startsWith("Payments")
+    ...(isCredit || Type.startsWith("Payments")
       ? {
           Customer: list("Customers").map((x) => x.Name),
           Vendor: list("Vendors").map((x) => x.Name),
@@ -155,6 +155,15 @@ export function Editor({
     >
       {!readonly && financial.includes(Type) && (
         <p>Posting locks this entry. Review the amounts before you post.</p>
+      )}
+      {!readonly && Type.startsWith("Payments") && !r.Invoice && !r.Bill && (
+        <p>Without a linked document this posts as an unallocated advance.</p>
+      )}
+      {!readonly && Type === "Company profile" && (
+        <p>
+          Closed through locks financial entries up to and including that date.
+          You can only move it forward.
+        </p>
       )}
       <fieldset className="fields" disabled={readonly}>
         {(forms[Type] + (Type.endsWith("profile") ? "" : ",Notes?"))

@@ -85,3 +85,64 @@ test.each([
   expect(() => save(p, [doc])).toThrow(/before/);
   expect(save({ ...p, Date: source.Date }, [doc]).Amount).toBe("118");
 });
+test.each([
+  ["Payments Received", "Customers", "Customer", "Customer advances", -1000],
+  ["Payments Made", "Vendors", "Vendor", "Vendor advances", 1000],
+])(
+  "unallocated %s is a separate advance",
+  (Type, master, party, account, value) => {
+    const payment = {
+      id: "p",
+      Type,
+      [party]: "X",
+      Amount: "10",
+      Method: "Cash",
+      Date: "2026-12-31",
+    };
+    expect(() => save(payment, [])).toThrow(/party/);
+    const advance = save(payment, [{ Type: master, Name: "X" }]);
+    expect(balances([advance]).b).toMatchObject({
+      [account]: value,
+      Receivables: 0,
+      Payables: 0,
+    });
+  },
+);
+test("GST rounding residual clears on last partial return", () => {
+  const original = { ...change(source, { Rate: "0.06" }), Amount: "0.08" };
+  const first = save(change(note, { Rate: "0.06", Quantity: "0.5" }), [
+    original,
+  ]);
+  const last = save(
+    change(
+      { ...note, id: "second", Number: "N2" },
+      { Rate: "0.06", Quantity: "0.5" },
+    ),
+    [original, first],
+  );
+  expect(
+    Object.values(balances([original, first, last]).b).every((x) => !x),
+  ).toBe(true);
+});
+import { render, fireEvent, screen } from "@testing-library/react";
+import { Editor } from "./editor";
+test("credit editor fills original lines and displays quantity errors", async () => {
+  const rows = [source, { Type: "Customers", Name: "X", id: "buyer" }];
+  const { container } = render(
+    <Editor
+      initial={{ ...note, id: "", Invoice: "", Lines: "" }}
+      rows={rows}
+      close={() => {}}
+      save={(r) => save({ ...r, id: "credit" }, rows)}
+    />,
+  );
+  fireEvent.change(screen.getByLabelText("Invoice *"), {
+    target: { value: "1" },
+  });
+  expect(screen.getByLabelText("Rate").value).toBe("100");
+  fireEvent.change(screen.getByLabelText("Quantity"), {
+    target: { value: "100" },
+  });
+  fireEvent.submit(container.querySelector("form"));
+  expect((await screen.findByRole("alert")).textContent).toMatch(/quantity/);
+});

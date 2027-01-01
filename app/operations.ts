@@ -1,13 +1,6 @@
 import { movements as costMovements } from "./valuation";
 import { Row } from "./model";
-import {
-  linePart,
-  entries,
-  invoiceTotal,
-  outstanding,
-  paise,
-  tax,
-} from "./books";
+import { linePart, entries, invoiceTotal, outstanding, paise } from "./books";
 import { todayIST } from "./delivery";
 
 export const pages = [
@@ -23,7 +16,7 @@ export type Cells = (string | number)[];
 export const rupees = (n: number) => Number((n / 100).toFixed(2));
 export const chronological = (a: Row, b: Row) =>
   a.Date.localeCompare(b.Date) ||
-  Number(a.created || 0) - Number(b.created || 0);
+  Number(a.PostedAt || a.created || 0) - Number(b.PostedAt || b.created || 0);
 const docLines = (r: Row): Row[] => JSON.parse(r.Lines || "[]");
 export function inventory(rows: Row[], end = todayIST(), start = "") {
   const movements: Cells[] = [],
@@ -293,6 +286,9 @@ export function gstr(rows: Row[], start: string, end: string) {
     const c = source?.Recipient
       ? JSON.parse(source.Recipient)
       : rows.find((x) => x.Type === "Customers" && x.Name === r.Customer) || {};
+    const lines = docLines(r);
+    const total = invoiceTotal(lines, r);
+    const documentValue = rupees(total.gross - total.withheld);
     const section = credit
       ? c.GSTIN
         ? "CDNR"
@@ -300,10 +296,9 @@ export function gstr(rows: Row[], start: string, end: string) {
       : c.GSTIN
         ? "B2B"
         : r.Supply === "Inter-state" &&
-            Number(r.Amount) > (r.Date >= "2024-08-01" ? 100000 : 250000)
+            documentValue > (r.Date >= "2024-08-01" ? 100000 : 250000)
           ? "B2CL"
           : "B2CS";
-    const lines = docLines(r);
     for (const [i, l] of lines.entries()) {
       const t = linePart(l, r, i);
       data.push([
@@ -318,7 +313,7 @@ export function gstr(rows: Row[], start: string, end: string) {
         l.Code || "",
         l.Tax,
         ...[t.base, t.cgst, t.sgst, t.igst].map((x) => rupees(sign * x)),
-        i === 0 ? sign * Number(r.Amount) : "",
+        i === 0 ? sign * documentValue : "",
       ]);
     }
   }
