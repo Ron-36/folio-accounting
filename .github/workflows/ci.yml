@@ -43,6 +43,7 @@ jobs:
           trap 'kill "$server" || true' EXIT
           curl --retry 10 --retry-delay 1 --retry-connrefused --fail --silent http://127.0.0.1:3000/ -o /dev/null
           npm run test:responsive
+          node scripts/ux.mjs
           node scripts/invoice-flow.mjs
           node scripts/purchases.mjs
           node scripts/status.mjs

@@ -1,3 +1,4 @@
+import { useGuide } from "./guidance";
 import { isPosted } from "./posting";
 import { states, terms, taxes } from "./india";
 import { outstanding, accounts, tax, financial } from "./books";
@@ -20,6 +21,8 @@ export function Editor({
   readonly?: boolean;
 }) {
   const { Type } = initial;
+  const { t } = useGuide();
+  const [problem, warn] = useState("");
   const [r, set] = useState<Row>({
       ...(Type === "Items" ? { Kind: "Goods" } : {}),
       ...(Type === "Company profile"
@@ -133,7 +136,8 @@ export function Editor({
         remove,
       );
     } catch (e) {
-      alert(String(e));
+      if (remove) alert(String(e));
+      else warn(String(e));
     } finally {
       lock(false);
     }
@@ -285,7 +289,7 @@ export function Editor({
                     ? "Billing address"
                     : k === "Rate" && Type === "Taxes"
                       ? "Tax rate (%)"
-                      : k}
+                      : t(k)}
                 {required ? " *" : ""}
                 {choices[k] ? (
                   <select {...props}>
@@ -335,9 +339,18 @@ export function Editor({
                           ? 0.01
                           : 0
                     }
+                    pattern={
+                      k === "HSN/SAC" ? "[0-9]{4}([0-9]{2}){0,2}" : undefined
+                    }
+                    inputMode={k === "HSN/SAC" ? "numeric" : undefined}
                     list={k + "s"}
                   />
                 )}
+                {k === "HSN/SAC" &&
+                  r[k] &&
+                  !/^\d{4}(?:\d{2}){0,2}$/.test(r[k]) && (
+                    <small role="alert">Enter 4, 6 or 8 digits.</small>
+                  )}
               </label>
             );
           })}
@@ -349,6 +362,7 @@ export function Editor({
           ))}
         </datalist>
       ))}
+      {problem && <p role="alert">{problem}</p>}
       <div className="actions flex">
         {!readonly && r.id && !Type.endsWith("profile") && (
           <Button
@@ -361,13 +375,13 @@ export function Editor({
           </Button>
         )}
         <Button type="button" variant="outline" onClick={close}>
-          Cancel
+          {t("Cancel")}
         </Button>
         {!readonly && (
           <Button disabled={busy}>
             {financial.includes(Type)
               ? "Post " + (Type === "Journals" ? "journal" : "transaction")
-              : "Save"}
+              : t("Save")}
           </Button>
         )}
       </div>

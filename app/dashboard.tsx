@@ -1,3 +1,4 @@
+import { useGuide } from "./guidance";
 import { Row, month, date, categories, money } from "./model";
 import { ArrowDownLeft, ArrowUpRight, Wallet, Clock3 } from "lucide-react";
 const colors = ["#07966c", "#7966ee", "#ffb447", "#4ba3ef", "#d9dfe8"];
@@ -44,6 +45,7 @@ function path(data: number[], max: number, w: number, h: number) {
   );
 }
 export function Dashboard({ rows, count }: { rows: Row[]; count: number }) {
+  const { t } = useGuide();
   const months = Array.from({ length: count }, (_, i) => month(i - count + 1));
   const series = months.map((m) =>
     summary(rows.filter((r) => r.Date?.startsWith(date(m).slice(0, 7)))),
@@ -76,7 +78,7 @@ export function Dashboard({ rows, count }: { rows: Row[]; count: number }) {
                   <i style={{ color, background: color + "16" }}>
                     <Icon />
                   </i>
-                  <span>{label}</span>
+                  <span>{t(label)}</span>
                 </div>
                 <strong>{money(values[i])}</strong>
                 <div className="between">

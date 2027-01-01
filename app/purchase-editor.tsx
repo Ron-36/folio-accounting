@@ -1,3 +1,4 @@
+import { Finder, useRecovery, useGuide } from "./guidance";
 import { HsnField } from "./hsn";
 import { useState } from "react";
 import { Row, date, money } from "./model";
@@ -164,7 +165,7 @@ export function PurchaseEditor({
     const value = r[k] || "";
     return (
       <label key={k}>
-        {label}
+        {tr(label)}
         {required ? " *" : ""}
         {choices ? (
           <select
@@ -203,7 +204,7 @@ export function PurchaseEditor({
         checked={r[k] === "yes"}
         onChange={(e) => patch({ [k]: e.target.checked ? "" : "yes" })}
       />
-      {label}
+      {tr(label)}
     </label>
   );
   const newRecord = (name: string, i = 0) => {
@@ -211,6 +212,17 @@ export function PurchaseEditor({
     open(name);
     fail("");
   };
+  const { t: tr } = useGuide();
+  const recovery = useRecovery(
+    !readonly && !isVendor,
+    initial,
+    r,
+    lines,
+    (c) => {
+      set(c.record);
+      update(c.lines);
+    },
+  );
   if (inline) {
     const Form = inline === "Vendors" ? PurchaseEditor : Editor;
     return (
@@ -255,6 +267,7 @@ export function PurchaseEditor({
           Lines: JSON.stringify(lines),
           Attachments: files.length ? JSON.stringify(files) : "",
         });
+      recovery.clear();
     } catch (e) {
       fail((e as Error).message);
     } finally {
@@ -458,24 +471,30 @@ export function PurchaseEditor({
     return (
       <>
         <div className="docTop">
-          <label>
-            Vendor name *
-            <select
-              required
-              value={r.Vendor || ""}
-              onChange={(e) =>
-                e.target.value === "__new__"
-                  ? newRecord("Vendors")
-                  : chooseVendor(
-                      list("Vendors").find((v) => v.Name === e.target.value),
-                    )
-              }
-            >
-              <option value="">Choose vendor</option>
-              {options(names("Vendors"), r.Vendor)}
-              <option value="__new__">+ New vendor</option>
-            </select>
-          </label>
+          <Finder
+            label="vendor"
+            choices={list("Vendors")}
+            select={chooseVendor}
+          >
+            <label>
+              {tr("Vendor name")} *
+              <select
+                required
+                value={r.Vendor || ""}
+                onChange={(e) =>
+                  e.target.value === "__new__"
+                    ? newRecord("Vendors")
+                    : chooseVendor(
+                        list("Vendors").find((v) => v.Name === e.target.value),
+                      )
+                }
+              >
+                <option value="">Choose vendor</option>
+                {options(names("Vendors"), r.Vendor)}
+                <option value="__new__">+ New vendor</option>
+              </select>
+            </label>
+          </Finder>
           <b>INR</b>
         </div>
         {vendor && (
@@ -544,7 +563,7 @@ export function PurchaseEditor({
           } catch {}
           const text = (k: string, label = k) => (
             <label>
-              {label}
+              {tr(label)}
               <input
                 type="number"
                 step="0.01"
@@ -562,27 +581,33 @@ export function PurchaseEditor({
           return (
             <div key={i} className="purchaseLine">
               <div className="lineIdentity">
-                <label>
-                  Item {i + 1} *
-                  <select
-                    required
-                    value={l.Item}
-                    onChange={(e) =>
-                      e.target.value === "__new__"
-                        ? newRecord("Items", i)
-                        : chooseItem(
-                            i,
-                            list("Items").find(
-                              (x) => x.Name === e.target.value,
-                            ),
-                          )
-                    }
-                  >
-                    <option value="">Select item</option>
-                    {options(names("Items"), l.Item)}
-                    <option value="__new__">+ New item</option>
-                  </select>
-                </label>
+                <Finder
+                  label={"item " + (i + 1)}
+                  choices={list("Items")}
+                  select={(item) => chooseItem(i, item)}
+                >
+                  <label>
+                    Item {i + 1} *
+                    <select
+                      required
+                      value={l.Item}
+                      onChange={(e) =>
+                        e.target.value === "__new__"
+                          ? newRecord("Items", i)
+                          : chooseItem(
+                              i,
+                              list("Items").find(
+                                (x) => x.Name === e.target.value,
+                              ),
+                            )
+                      }
+                    >
+                      <option value="">Select item</option>
+                      {options(names("Items"), l.Item)}
+                      <option value="__new__">+ New item</option>
+                    </select>
+                  </label>
+                </Finder>
                 <HsnField
                   line={l}
                   index={i}
@@ -782,6 +807,7 @@ export function PurchaseEditor({
         if (!readonly && !busy) void submit();
       }}
     >
+      {recovery.banner}
       {isVendor ? (
         vendorForm()
       ) : (
@@ -802,11 +828,11 @@ export function PurchaseEditor({
           </Button>
         )}
         <Button type="button" variant="outline" onClick={close}>
-          {readonly ? "Close" : "Cancel"}
+          {readonly ? "Close" : tr("Cancel")}
         </Button>
         {!readonly && (
           <Button disabled={busy}>
-            {busy ? "Saving…" : isVendor ? "Save vendor" : "Post bill"}
+            {busy ? "Saving…" : isVendor ? tr("Save vendor") : tr("Post bill")}
           </Button>
         )}
       </div>

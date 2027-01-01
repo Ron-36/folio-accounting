@@ -1,3 +1,7 @@
+import { purchaseCoverage, shortageBill } from "./coverage";
+import { PurchaseEditor } from "./purchase-editor";
+import { InvoicePaper } from "./invoice-paper";
+import { Finder, useRecovery, useGuide } from "./guidance";
 import { HsnField } from "./hsn";
 import { todayIST } from "./delivery";
 import { numbering } from "./posting";
@@ -138,6 +142,42 @@ export function InvoiceEditor({
       </select>
     );
   }
+  const { t: tr } = useGuide();
+  const recovery = useRecovery(!readonly, initial, r, lines, (c) => {
+    set(c.record);
+    update(c.lines);
+  });
+  const [purchase, startPurchase] = useState<Row>();
+  if (purchase)
+    return (
+      <>
+        <h3>Purchase bill · Return to invoice after posting</h3>
+        <PurchaseEditor
+          initial={purchase}
+          rows={rows}
+          add={add}
+          close={() => startPurchase(undefined)}
+          save={async (data) => {
+            await add(data);
+            startPurchase(undefined);
+          }}
+        />
+      </>
+    );
+  const availability = purchaseCoverage(rows)(
+    {
+      Lines: JSON.stringify(
+        lines.filter(
+          (x) =>
+            x.Item &&
+            /^\d{1,10}(\.\d{1,2})?$/.test(x.Quantity) &&
+            +x.Quantity > 0,
+        ),
+      ),
+    },
+    true,
+  );
+  const shortages = availability.filter((x) => x.short && !x.mismatch);
   if (inline)
     return (
       <div className="invoiceSub">
@@ -192,6 +232,7 @@ export function InvoiceEditor({
           lock(true);
           invoiceTotal(lines, r);
           await save({ ...r, Lines: JSON.stringify(lines) });
+          recovery.clear();
         } catch (err) {
           fail(String(err));
         } finally {
@@ -199,9 +240,18 @@ export function InvoiceEditor({
         }
       }}
     >
-      <fieldset disabled={readonly}>
+      {recovery.banner}
+      <fieldset disabled={readonly || busy}>
         <div className="docTop">
-          <label>Customer name *{picker("Customers", r.Customer)}</label>
+          <Finder
+            label="customer"
+            choices={list("Customers")}
+            select={pickCustomer}
+          >
+            <label>
+              {tr("Customer name")} *{picker("Customers", r.Customer)}
+            </label>
+          </Finder>
           <b>INR</b>
         </div>
         {customer && (
@@ -230,7 +280,7 @@ export function InvoiceEditor({
         )}
         <div className="docFields">
           <label>
-            Invoice number *
+            {tr("Invoice number")} *
             <input
               required
               maxLength={64}
@@ -239,7 +289,7 @@ export function InvoiceEditor({
             />
           </label>
           <label>
-            Order number
+            {tr("Order number")}
             <input
               value={r["Order number"] || ""}
               onChange={(e) => patch({ "Order number": e.target.value })}
@@ -247,7 +297,7 @@ export function InvoiceEditor({
           </label>
           <label>Salesperson{picker("Salespersons", r.Salesperson)}</label>
           <label>
-            Invoice date *
+            {tr("Invoice date")} *
             <input
               type="date"
               required
@@ -286,7 +336,7 @@ export function InvoiceEditor({
             </select>
           </label>
           <label>
-            Due date *
+            {tr("Due date")} *
             <input
               type="date"
               required
@@ -310,10 +360,11 @@ export function InvoiceEditor({
           </label>
         </div>
         <div className="docHead">
-          <h3>Invoice items</h3>
+          <h3>{tr("Invoice items")}</h3>
           <small>Rates exclude tax</small>
         </div>
         {lines.map((l, i) => {
+          const info = availability.find((x) => x.item === l.Item);
           let base = 0;
           try {
             base = tax([l]).base;
@@ -321,25 +372,69 @@ export function InvoiceEditor({
           return (
             <div className="docLine" key={i}>
               <div className="lineIdentity">
-                <label>
-                  Item details{picker("Items", l.Item, i)}
-                  <input
-                    aria-label={"Description " + (i + 1)}
-                    placeholder="Description"
-                    value={l.Description || ""}
-                    onChange={(e) => change(i, { Description: e.target.value })}
-                  />
-                </label>
+                <Finder
+                  label={"item " + (i + 1)}
+                  choices={list("Items")}
+                  select={(item) => pickItem(i, item)}
+                >
+                  <label>
+                    {tr("Item details")}
+                    {picker("Items", l.Item, i)}
+                    <input
+                      aria-label={"Description " + (i + 1)}
+                      placeholder="Description"
+                      value={l.Description || ""}
+                      onChange={(e) =>
+                        change(i, { Description: e.target.value })
+                      }
+                    />
+                  </label>
+                </Finder>
                 <HsnField
                   line={l}
                   index={i}
                   item={list("Items").find((x) => x.Name === l.Item)}
                   set={(HSN) => change(i, { HSN })}
                 />
+                {info && !info.mismatch && (
+                  <small className={info.short ? "scarce" : "enough"}>
+                    {tr("Available")} · {info.stock} {info.unit}
+                    {!!info.short && (
+                      <>
+                        {" "}
+                        ·{" "}
+                        {info.missing
+                          ? tr("Purchase bill required")
+                          : tr("Short by") + " " + info.short}
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            if (+l.Quantity > info.short)
+                              change(i, {
+                                Quantity: String(
+                                  Math.round((+l.Quantity - info.short) * 100) /
+                                    100,
+                                ),
+                              });
+                            else
+                              e.currentTarget
+                                .closest(".docLine")
+                                ?.querySelector<HTMLInputElement>(
+                                  'input[type="number"]',
+                                )
+                                ?.focus();
+                          }}
+                        >
+                          {tr("Adjust quantity")}
+                        </button>
+                      </>
+                    )}
+                  </small>
+                )}
               </div>
               {["Quantity", "Rate"].map((k) => (
                 <label key={k}>
-                  {k}
+                  {tr(k)}
                   <input
                     type="number"
                     required
@@ -376,8 +471,19 @@ export function InvoiceEditor({
             }
           >
             <Plus />
-            Add line
+            {tr("Add line")}
           </Button>
+        )}
+        {!!shortages.length && (
+          <div className="recovery">
+            Save a draft now or record the missing stock before sending.
+            <button
+              type="button"
+              onClick={() => startPurchase(shortageBill(rows, shortages))}
+            >
+              {tr("Create purchase bill")}
+            </button>
+          </div>
         )}
         <div className="docBottom">
           <div>
@@ -484,19 +590,36 @@ export function InvoiceEditor({
               </div>
             ))}
             <h3 className="between">
-              Total <b>{unit(amounts?.gross || 0)}</b>
+              {tr("Total")} <b>{unit(amounts?.gross || 0)}</b>
             </h3>
           </div>
         </div>
+        <details className="live">
+          <summary>
+            {tr("Preview")} · {r.Customer || "Invoice"}
+          </summary>
+          {amounts &&
+          lines.every((l) => l.Item && l.Rate && +l.Quantity > 0) ? (
+            <InvoicePaper
+              r={r}
+              org={company}
+              buyer={customer || {}}
+              lines={lines}
+              totals={amounts}
+            />
+          ) : (
+            <p>Complete the item, quantity and rate for each line.</p>
+          )}
+        </details>
       </fieldset>
       {error && <p role="alert">{error}</p>}
       <div className="actions flex">
         <Button type="button" variant="outline" onClick={close}>
-          {readonly ? "Close invoice" : "Cancel"}
+          {readonly ? "Close invoice" : tr("Cancel")}
         </Button>
         {!readonly && (
           <Button disabled={busy}>
-            {initial.id ? "Save changes" : "Save draft"}
+            {initial.id ? "Save changes" : tr("Save draft")}
           </Button>
         )}
       </div>

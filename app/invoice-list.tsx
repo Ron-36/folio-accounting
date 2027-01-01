@@ -1,6 +1,7 @@
 import { reminderLinks } from "./operations";
 import { isPosted } from "./posting";
-import { gst, taxes } from "./india";
+import { shortageBill } from "./coverage";
+import { InvoicePaper } from "./invoice-paper";
 import { repeatDraft, canRevise, purchaseCoverage } from "./coverage";
 import { InvoiceEditor } from "./invoice-editor";
 import { useEffect, useState } from "react";
@@ -66,10 +67,14 @@ export function InvoiceList({
         (filter === "Part paid" && s.partial),
     )
     .sort(({ r: a }, { r: b }) =>
-      sort === "Newest"
-        ? b.Date.localeCompare(a.Date)
-        : a["Due date"].localeCompare(b["Due date"]) *
-          (sort === "Due first" ? 1 : -1),
+      sort === "Highest amount"
+        ? +b.Amount - +a.Amount
+        : sort === "Lowest amount"
+          ? +a.Amount - +b.Amount
+          : sort === "Newest"
+            ? b.Date.localeCompare(a.Date)
+            : a["Due date"].localeCompare(b["Due date"]) *
+              (sort === "Due first" ? 1 : -1),
     );
   const picked = list.filter(({ r }) => chosen.includes(r.id));
   const open = (picked.length ? picked : list).reduce(
@@ -108,7 +113,13 @@ export function InvoiceList({
           value={sort}
           onChange={(e) => order(e.target.value)}
         >
-          {["Newest", "Due first", "Due last"].map((x) => (
+          {[
+            "Newest",
+            "Due first",
+            "Due last",
+            "Highest amount",
+            "Lowest amount",
+          ].map((x) => (
             <option key={x}>{x}</option>
           ))}
         </select>
@@ -382,32 +393,7 @@ export function InvoiceView({
                 {canWrite && !issues.some((x) => x.mismatch) && (
                   <Button
                     variant="outline"
-                    onClick={() =>
-                      createBill({
-                        Type: "Bills",
-                        Lines: JSON.stringify(
-                          issues.map(({ item, short, unit }) => {
-                            const master = rows.find(
-                              (x) => x.Type === "Items" && x.Name === item,
-                            );
-                            const rate = String(Number(master?.["Tax %"] || 0));
-                            const tax = taxes(rows).find(
-                              (t) => t.Name === gst(rate),
-                            );
-                            return {
-                              Item: item,
-                              HSN: master?.["HSN/SAC"] || "",
-                              Unit: unit,
-                              Quantity: String(short),
-                              Rate: master?.Cost || "",
-                              Account: "Purchases",
-                              Tax: tax?.Rate || "0",
-                              Code: tax?.Name || "",
-                            };
-                          }),
-                        ),
-                      })
-                    }
+                    onClick={() => createBill(shortageBill(rows, issues))}
                   >
                     Create purchase bill
                   </Button>
@@ -628,65 +614,7 @@ export function InvoiceView({
         )}
         {error && <p role="alert">{error}</p>}
       </div>
-      <article className="invoicePaper">
-        <div className="dispatchBar">
-          <h2>{org.Name}</h2>
-          <strong>
-            {org.GSTIN ? "TAX INVOICE" : "INVOICE"} · {r.Number}
-          </strong>
-        </div>
-        <div>{org.Address}</div>
-        {org.GSTIN && <small>GSTIN {org.GSTIN}</small>}
-        <div className="party">
-          <div>
-            <small>Bill to</small>
-            <b>{r.Customer}</b>
-            <div>{buyer.Address}</div>
-            {buyer.GSTIN}
-          </div>
-          <div>
-            <small>Invoice date</small>
-            {displayDate(r.Date)}
-            <small>Order number</small>
-            {r["Order number"] || "—"}
-          </div>
-          <div>
-            <small>Due date</small>
-            {displayDate(r["Due date"])}
-            <small>Terms</small>
-            {r.Terms || "Custom"}
-          </div>
-        </div>
-        {lines.map((l, i) => (
-          <div key={i} className="paperLine">
-            <b>{l.Item}</b>
-            <span>
-              {l.Quantity} {l.Unit} × {money(+l.Rate)}
-            </span>
-            <span>GST {l.Tax}%</span>
-          </div>
-        ))}
-        {Object.entries({
-          "Taxable amount": totals.base,
-          CGST: totals.cgst,
-          SGST: totals.sgst,
-          IGST: totals.igst,
-          [r.Withholding || "Withholding"]: totals.withheld,
-          Adjustment: totals.adjustment,
-          "Round off": totals.rounding,
-          Total: totals.gross,
-        }).map(
-          ([k, n]) =>
-            n !== 0 && (
-              <div key={k} className="paperSum">
-                {k}
-                <b>{money(n / 100)}</b>
-              </div>
-            ),
-        )}
-        {r.Notes && <div>{r.Notes}</div>}
-        {r.Conditions && <small>{r.Conditions}</small>}
-      </article>
+      <InvoicePaper {...{ r, org, buyer, lines, totals }} />
     </div>
   );
 }

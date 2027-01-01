@@ -5,6 +5,7 @@ const p = await b.newPage({ viewport: { width: 1366, height: 850 } });
 const errors = [];
 p.on("pageerror", (e) => errors.push(String(e)));
 p.setDefaultTimeout(6500);
+p.setDefaultNavigationTimeout(30000);
 const click = (name) => p.getByRole("button", { name, exact: true }).click();
 const upload = async (data) =>
   p

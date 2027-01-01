@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 const b = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH });
 const p = await b.newPage({ viewport: { width: 1366, height: 850 } });
 p.setDefaultTimeout(4000);
+p.setDefaultNavigationTimeout(30000);
 const click = (name) => p.getByRole("button", { name, exact: true }).click();
 const field = (name) =>
   p

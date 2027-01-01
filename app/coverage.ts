@@ -1,3 +1,4 @@
+import { gst, taxes } from "./india";
 import { restoreDraft } from "./posting";
 import { due, terms, supplyFor } from "./india";
 import type { Row } from "./model";
@@ -105,7 +106,7 @@ export function purchaseCoverage(rows: Row[], today = todayIST()) {
       add(item, x.Type === "Bills" ? n : -n);
     }
   }
-  return (invoice: Row) => {
+  return (invoice: Row, includeAvailable = false) => {
     const issues = [];
     const matching = quantities(invoice, items);
     for (const [item, qty] of quantities(invoice)) {
@@ -122,7 +123,7 @@ export function purchaseCoverage(rows: Row[], today = todayIST()) {
               Math.min(0, adjusted.get(item) || 0) +
               (reserved.has(invoice.id) ? qty : 0),
           );
-      if (!bills.has(item) || qty > stock)
+      if (includeAvailable || !bills.has(item) || qty > stock)
         issues.push({
           item,
           unit: master?.Unit || "",
@@ -130,7 +131,7 @@ export function purchaseCoverage(rows: Row[], today = todayIST()) {
           missing: !bills.has(item),
           need: qty / 100,
           stock: stock / 100,
-          short: (qty - stock) / 100,
+          short: Math.max(0, qty - stock) / 100,
         });
     }
     return issues;
@@ -176,4 +177,30 @@ export function repeatDraft(source: Row, rows: Row[], today = todayIST()) {
     : terms[0];
   copy["Due date"] = due(today, copy.Terms);
   return copy;
+}
+
+export function shortageBill(
+  rows: Row[],
+  issues: ReturnType<ReturnType<typeof purchaseCoverage>>,
+): Row {
+  return {
+    Type: "Bills",
+    Lines: JSON.stringify(
+      issues.map(({ item, short, unit }) => {
+        const master = rows.find((x) => x.Type === "Items" && x.Name === item);
+        const rate = String(Number(master?.["Tax %"] || 0));
+        const tax = taxes(rows).find((t) => t.Name === gst(rate));
+        return {
+          Item: item,
+          HSN: master?.["HSN/SAC"] || "",
+          Unit: unit,
+          Quantity: String(short),
+          Rate: master?.Cost || "",
+          Account: "Purchases",
+          Tax: tax?.Rate || "0",
+          Code: tax?.Name || "",
+        };
+      }),
+    ),
+  };
 }
