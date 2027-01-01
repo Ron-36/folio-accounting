@@ -212,7 +212,7 @@ async function exercise(n) {
     await go("Sales", "Invoices");
     for (const [i, label] of [
       [1, /Paid/],
-      [2, /Part paid/i],
+      [2, /Partially paid/i],
       [3, /Deleted/],
     ])
       await p

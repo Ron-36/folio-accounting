@@ -433,3 +433,27 @@
 .night .invoiceRow [data-title]:before {
   color: #d2deeb;
 }
+.invoiceState {
+  display: inline-grid;
+  justify-items: start;
+  gap: 5px;
+  max-width: 100%;
+  vertical-align: middle;
+}
+.invoiceState .deliveryBadge {
+  max-width: 100%;
+}
+.invoiceState small {
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+}
+.deliveryBadge:is([data-state="Void"], [data-state="Deleted"]) {
+  background: #374151;
+  color: white;
+}
+.invoiceState [data-state="Upcoming"] + small {
+  color: #2253a7;
+}
+.night .invoiceState [data-state="Upcoming"] + small {
+  color: #9ecaff;
+}

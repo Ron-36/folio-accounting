@@ -26,8 +26,16 @@ function useClock() {
 type State = ReturnType<typeof status>;
 function Badge({ state: s }: { state: State }) {
   return (
-    <span className="deliveryBadge" data-state={s.group}>
-      {s.label}
+    <span className="invoiceState">
+      <span className="deliveryBadge" data-state={s.group}>
+        {s.label}
+      </span>
+      {s.balance > 0 && s.group !== "Draft" && (
+        <small>
+          {s.partial && "Partially paid · "}
+          {money(s.balance / 100)} pending
+        </small>
+      )}
     </span>
   );
 }
@@ -48,14 +56,14 @@ export function InvoiceList({
   const list = items
     .map((r) => {
       const s = status(r, rows, now);
-      const issues = s.reversal || s.sent ? [] : coverage(r);
+      const issues = s.group === "Draft" ? coverage(r) : [];
       return {
         r,
         s,
         warning: issues.some((x) => x.missing)
           ? "Missing purchase bill"
           : issues.length
-            ? "Insufficient billed stock"
+            ? "Insufficient stock"
             : "",
       };
     })
@@ -64,7 +72,7 @@ export function InvoiceList({
         filter === "All statuses" ||
         filter === s.group ||
         filter === warning ||
-        (filter === "Part paid" && s.partial),
+        (filter === "Partially paid" && s.partial),
     )
     .sort(({ r: a }, { r: b }) =>
       sort === "Highest amount"
@@ -96,11 +104,11 @@ export function InvoiceList({
             "All statuses",
             "Draft",
             "Missing purchase bill",
-            "Insufficient billed stock",
+            "Insufficient stock",
             "Upcoming",
             "Due today",
             "Overdue",
-            "Part paid",
+            "Partially paid",
             "Paid",
             "Void",
             "Deleted",
@@ -174,7 +182,6 @@ export function InvoiceList({
           <strong>{r.Customer}</strong>
           <div>
             <Badge state={s} />
-            {s.partial && <small>Part paid</small>}
             {warning && <small className="billBlock">{warning}</small>}
           </div>
           <span data-title="Due">{displayDate(r["Due date"])}</span>
@@ -220,7 +227,7 @@ export function InvoiceView({
     totals = invoiceTotal(lines, r);
   const posted = isPosted(r, rows);
   const cancelled = !!state.reversal;
-  const issues = purchaseCoverage(rows)(r);
+  const issues = state.sent || cancelled ? [] : purchaseCoverage(rows)(r);
   const blocked = issues.length > 0;
   const editable = canWrite && canRevise(r, rows);
   if (!rows.some((x) => x.id === r.id))
@@ -346,9 +353,9 @@ export function InvoiceView({
         <div className="dispatchBar">
           <Badge state={state} />
           {r.Revision && <small>Revision {r.Revision}</small>}
-          <b>
-            {posted ? "Outstanding" : "Unposted"} {money(state.balance / 100)}
-          </b>
+          {!posted && !cancelled && (
+            <b>Unposted {money(state.balance / 100)}</b>
+          )}
         </div>
         {state.sent && (
           <small>
@@ -366,12 +373,12 @@ export function InvoiceView({
           </div>
         ) : (
           <>
-            {blocked && (
+            {blocked && state.group === "Draft" && (
               <div className="billGate" role="status">
                 <strong>
                   {issues.some((x) => x.missing)
                     ? "Missing purchase bill"
-                    : "Insufficient billed stock"}
+                    : "Insufficient stock"}
                 </strong>
                 <div>
                   Sending is blocked until a posted purchase bill covers these
@@ -399,7 +406,7 @@ export function InvoiceView({
                 )}
               </div>
             )}
-            {canWrite && !blocked && !state.sent && (
+            {canWrite && !blocked && state.group === "Draft" && (
               <small>
                 Download the PDF to attach when sharing. Confirm delivery with
                 Mark as Sent to post this invoice.
