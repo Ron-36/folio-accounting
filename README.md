@@ -30,7 +30,7 @@ The landing page is at /. Use /register for owner and company registration, /log
 
 ## Inventory and business tools
 
-- Invoice numbers follow the April–March financial year, starting at `INV/26/27-1` for FY 2026–27. Existing `INV-4` and `INV/26-27/00004` numbers count towards the same year’s sequence. The next number is suggested on creation or a change of invoice date. Manual overrides are checked for duplicates. The workspace revision guard rejects stale saves. Reopen the form after a concurrent update.
+- Invoice numbers follow the April–March financial year, starting at `INV/26-27/1` for FY 2026–27. Existing `INV-4` and `INV/26-27/00004` numbers count towards the same year’s sequence. The next number is suggested on creation or a change of invoice date. Manual overrides are checked for duplicates. The workspace revision guard rejects stale saves. Reopen the form after a concurrent update.
 - Under Inventory → Stock ledger, review movements and low-stock alerts. Set the reorder level on the item. Opening units, adjustments, vendor bills, dispatches and returns affect physical stock. Only billed units are eligible for dispatch.
 - Business tools → Party statements includes balances before the selected dates, current activity, and overdue documents. Allocate receipts and payments to the original invoice or bill for accurate ageing.
 - Margins estimates unit cost from net purchases in the selected period or the saved cost. It excludes GST and does not post COGS or value assets.

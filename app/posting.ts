@@ -3,14 +3,14 @@ import { check } from "./books";
 
 function financialYear(day: string) {
   const year = Number(day.slice(0, 4)) - (Number(day.slice(5, 7)) < 4 ? 1 : 0);
-  return [String(year).slice(-2), String(year + 1).slice(-2)].join("/");
+  return [String(year).slice(-2), String(year + 1).slice(-2)].join("-");
 }
 
 export function numbering(day: string, rows: Row[]) {
   if (!day) return "";
   const year = financialYear(day);
-  const prefix = "INV/" + year + "-";
-  const previous = "INV/" + year.replace("/", "-") + "/";
+  const prefix = "INV/" + year + "/";
+  const previous = "INV/" + year.replace("-", "/") + "-";
   // Only unqualified legacy numbers need the invoice date to identify their year.
   const last = rows.reduce((max, row) => {
     if (row.Type !== "Invoices" || !row.Number) return max;
