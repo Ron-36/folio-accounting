@@ -38,6 +38,12 @@ export function canRevise(r: Row, rows: Row[]) {
 function quantities(r: Row, masters?: Map<string, Row>) {
   const amounts = new Map<string, number>();
   for (const l of JSON.parse(r.Lines || "[]") as Row[]) {
+    if (
+      r.Stock &&
+      ["Bills", "Vendor Credits"].includes(r.Type) &&
+      l.Account === "Expenses"
+    )
+      continue;
     if (masters && (masters.get(l.Item)?.["HSN/SAC"] || "") !== (l.HSN || ""))
       continue;
     amounts.set(l.Item, (amounts.get(l.Item) || 0) + paise(l.Quantity));

@@ -1,3 +1,4 @@
+import { movements as costMovements } from "./valuation";
 import { Row } from "./model";
 import {
   linePart,
@@ -43,7 +44,7 @@ export function inventory(rows: Row[], end = todayIST(), start = "") {
     .sort(chronological);
   for (const item of rows.filter((r) => r.Type === "Items")) {
     const service = item.Kind === "Service";
-    let qty = Number(item["Opening stock"] || 0),
+    let qty = item.Date > end ? 0 : Number(item["Opening stock"] || 0),
       bought = 0,
       cost = 0,
       sold = 0,
@@ -58,7 +59,11 @@ export function inventory(rows: Row[], end = todayIST(), start = "") {
       if (adjustment && r.Item === item.Name) delta = +r["Quantity change"];
       if (!adjustment)
         for (const [i, l] of docLines(r).entries()) {
-          if (l.Item !== item.Name) continue;
+          if (
+            l.Item !== item.Name ||
+            (purchase && r.Stock && l.Account === "Expenses")
+          )
+            continue;
           const units =
             r.Treatment === "Price adjustment" ? 0 : Number(l.Quantity) * sign;
           delta += purchase ? units : -units;
@@ -111,14 +116,24 @@ export function inventory(rows: Row[], end = todayIST(), start = "") {
         qty < 0 ? "Negative" : qty <= threshold ? "Low" : "OK",
       ]);
     }
+    const costs = docs
+      .filter((x) => x.Date >= start)
+      .flatMap(costMovements)
+      .filter((x) => x.item === item.Name && x.offset === "COGS");
+    const actual = costs.reduce((n, m) => n - m.value, 0);
     const unitCost =
-      bought > 0 && cost >= 0
-        ? cost / bought
-        : item.Cost
-          ? paise(item.Cost)
-          : null;
-    const profit =
-      unitCost === null ? null : revenue - Math.round(sold * unitCost);
+      costs.length && sold
+        ? actual / sold
+        : bought > 0 && cost >= 0
+          ? cost / bought
+          : item.Cost
+            ? paise(item.Cost)
+            : null;
+    const profit = costs.length
+      ? revenue - actual
+      : unitCost === null
+        ? null
+        : revenue - Math.round(sold * unitCost);
     if (sold || bought || revenue || cost)
       margins.push([
         item.Name,

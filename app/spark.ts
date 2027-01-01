@@ -1,3 +1,4 @@
+import { postedInvoice } from "./valuation";
 import { draftRecord, restoreDraft } from "./posting";
 import type { FirebaseApp } from "firebase/app";
 import { getAuth } from "firebase/auth";
@@ -144,7 +145,7 @@ export async function persist(
       ? (await tx.get(doc(ref, "records", "draft-" + r.Dispatched))).data()
       : undefined;
     if (source) {
-      const invoice = restoreDraft(source as Row);
+      const invoice = postedInvoice(restoreDraft(source as Row), rows);
       const lines = entries(invoice);
       tx.set(doc(ref, "records", invoice.id), invoice);
       tx.set(doc(ref, "journal", invoice.id), {

@@ -1,3 +1,4 @@
+import { postedInvoice } from "./valuation";
 import { checkPosting, numbering, isPosted } from "./posting";
 import { currentRecords } from "./coverage";
 import { useState, useEffect } from "react";
@@ -250,6 +251,10 @@ export function useWorkspace(app: FirebaseApp | null, prefix = "") {
     }
     if (app) return persist(app, id, r, rows, remove, revision, row.template);
     const next = records.filter((x) => x.id !== r.id);
+    if (r.Dispatched) {
+      const idx = next.findIndex((x) => x.id === r.Dispatched);
+      next[idx] = postedInvoice(next[idx], rows);
+    }
     if (!remove) next.unshift(r);
     if (r.Type === "Invoices" && row.template) {
       const idx = next.findIndex((x) => x.id === row.template);

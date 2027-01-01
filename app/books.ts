@@ -1,3 +1,4 @@
+import { movements } from "./valuation";
 import type { Row } from "./model";
 export function check(ok: unknown, message: string): asserts ok {
   if (!ok) throw Error(message);
@@ -137,6 +138,8 @@ export const accounts = [
   "TDS payable",
   "TCS receivable",
   "RCM payable",
+  "Inventory",
+  "COGS",
   "Customer advances",
   "Vendor advances",
 ];
@@ -160,7 +163,23 @@ export function entries(r: Row) {
       ref: r.Name + " opening balance",
       id: r.id,
     }));
-  if (!financial.includes(t)) return [];
+  const stock = movements(r).flatMap(
+    (m) =>
+      [
+        ["Inventory", m.value],
+        [m.offset, -m.value],
+      ] as [string, number][],
+  );
+  if (!financial.includes(t))
+    return stock
+      .filter((x) => x[1])
+      .map(([account, value]) => ({
+        account,
+        value,
+        date: r.Date,
+        ref: r.Name || r.Reason,
+        id: r.id,
+      }));
   const amount = paise(r.Amount);
   check(amount > 0, "Amount must be greater than zero");
   let pairs: [string, number][] = [];
@@ -217,6 +236,7 @@ export function entries(r: Row) {
       [cr, -amount],
     ];
   }
+  pairs.push(...stock);
   check(pairs.reduce((s, p) => s + p[1], 0) === 0, "Journal is out of balance");
   return pairs
     .filter((p) => p[1])
@@ -241,6 +261,7 @@ export function balances(rows: Row[]) {
   return {
     b,
     assets:
+      b.Inventory +
       b["Vendor advances"] +
       sum(0, 5) +
       b["TDS receivable"] +
@@ -252,7 +273,7 @@ export function balances(rows: Row[]) {
       b["TDS payable"] -
       b["RCM payable"],
     capital: -b.Capital,
-    profit: -sum(10, 13),
+    profit: 0 - b.COGS - sum(10, 13),
   };
 }
 export function nextRun(start: string, frequency: string, index: number) {

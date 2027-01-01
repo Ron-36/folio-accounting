@@ -258,7 +258,7 @@ export function Editor({
                   </div>
                 </article>
               );
-            const type = /date/i.test(k)
+            const type = /date|Closed through/i.test(k)
               ? "date"
               : /^(Rate|Cost|Opening stock|Reorder level|Amount|Tax %|Quantity change)$/.test(
                     k,

@@ -1,3 +1,4 @@
+import { movements } from "./valuation";
 import { check, invoiceTotal, paise, billPart, tax } from "./books";
 import type { Row } from "./model";
 
@@ -126,6 +127,16 @@ export function credit(r: Row, rows: Row[]) {
       Rate: l.Rate,
       SourceLine: String(i),
     };
+    const movement = movements(ref).find((m) => m.index === i);
+    if (!purchase && movement && !price) {
+      const cost = (qty: number) =>
+        (BigInt(-movement.value) * BigInt(qty) +
+          BigInt(Math.floor(-movement.qty / 2))) /
+        BigInt(-movement.qty);
+      clean.ReturnCost = String(
+        cost(remaining[i] + paise(l.Quantity)) - cost(remaining[i]),
+      );
+    }
     lines[index] = clean;
     const part = (qty: number) =>
       !qty

@@ -1,3 +1,4 @@
+import { postedInvoice } from "../../app/valuation";
 import { initializeApp } from "firebase-admin/app";
 import { getFirestore, FieldValue } from "firebase-admin/firestore";
 import { onCall, HttpsError } from "firebase-functions/v2/https";
@@ -207,15 +208,16 @@ export const booksWrite = onCall(async ({ auth, data }) => {
           invoice && raw.some((x) => x.DraftId === invoice.id),
           "Missing draft",
         );
-        tx.create(records.doc(invoice.id), invoice);
-        post(invoice);
+        const posted = postedInvoice(invoice, rows);
+        tx.create(records.doc(invoice.id), posted);
+        post(posted);
       }
       const stored = r.Type === "Invoices" ? draftRecord(r) : r;
       const target = records.doc(stored.id);
       if (remove) tx.delete(target);
       else {
         tx.set(target, stored);
-        if (r.Type !== "Invoices" && r.Type !== "Vendors") post(r);
+        if (r.Type !== "Invoices" && (!old || !entries(old).length)) post(r);
       }
       tx.set(records.doc("_revision"), { token: audit.id });
       log(

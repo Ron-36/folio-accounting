@@ -119,3 +119,113 @@ test.each([
   );
   expect(Object.values(balances([bill, credit]).b).every((n) => !n)).toBe(true);
 });
+import { postedInvoice } from "./valuation";
+import { report } from "./report-data";
+import { inventory } from "./operations";
+test("stock asset, moving average, sale, return and loss roll forward", () => {
+  const one = post(),
+    two = { ...post({ Number: "B2" }, { ...line, Rate: "200" }), id: "second" };
+  const books = [...rows, one, two];
+  expect(balances(books)).toMatchObject({ profit: 0, b: { Inventory: 60000 } });
+  const sale = postedInvoice(
+    {
+      Type: "Invoices",
+      id: "sale",
+      Number: "I",
+      Customer: "X",
+      Date: "2027-01-01",
+      Supply: one.Supply,
+      Amount: "236",
+      Lines: one.Lines,
+      SentAt: "1",
+    },
+    books,
+  );
+  books.push(sale);
+  expect(balances(books)).toMatchObject({
+    profit: -10000,
+    b: { Inventory: 30000, COGS: 30000 },
+  });
+  expect(
+    new Map(
+      report("Balance sheet", books, "2026-01-01", "2026-12-31").lines,
+    ).get("Inventory"),
+  ).toBe(600);
+  const credit = validate(
+    {
+      id: "cn",
+      Number: "C1",
+      Customer: "X",
+      Invoice: "I",
+      Type: "Credit Notes",
+      Supply: one.Supply,
+      Date: sale.Date,
+      Lines: JSON.stringify([{ ...line, Quantity: "1" }]),
+      Reason: "Return",
+    },
+    books,
+    "Owner",
+  );
+  books.push(credit);
+  expect(balances(books).b).toMatchObject({ COGS: 15000, Inventory: 45000 });
+  expect(inventory(books, sale.Date).items[0][3]).toBe(3);
+  expect(() =>
+    validate(
+      {
+        id: "back",
+        Type: "Inventory Adjustments",
+        Item: "Cloth",
+        Date: one.Date,
+        "Quantity change": "-1",
+        Reason: "Damage",
+      },
+      books,
+      "Owner",
+    ),
+  ).toThrow(/later stock/);
+});
+test("opening stock, adjustment and period lock", () => {
+  const opening = validate(
+    {
+      ...item,
+      Kind: "Goods",
+      SKU: "A",
+      Unit: "m",
+      id: "cloth",
+      "Opening stock": "3",
+      "Opening date": "2025-01-01",
+    },
+    [],
+    "Owner",
+  );
+  const loss = validate(
+    {
+      id: "loss",
+      Type: "Inventory Adjustments",
+      Date: "2025-01-02",
+      Item: "Cloth",
+      "Quantity change": "-1",
+      Reason: "Damage",
+    },
+    [opening],
+    "Owner",
+  );
+  expect(balances([opening, loss])).toMatchObject({
+    capital: 30000,
+    assets: 20000,
+    profit: -10000,
+  });
+  const company = {
+    Type: "Company profile",
+    Name: "Company",
+    Email: "a@example.org",
+    id: "company",
+    "Closed through": "2025-01-31",
+  };
+  expect(() =>
+    validate({ ...loss, id: "again" }, [opening, company], "Accountant"),
+  ).toThrow(/closed/);
+  expect(() =>
+    validate({ ...company, "Closed through": "" }, [company], "Owner"),
+  ).toThrow(/backwards/);
+});
