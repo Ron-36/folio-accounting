@@ -139,7 +139,6 @@ export function InvoiceList({
         />
         <span>Date</span>
         <span>Invoice #</span>
-        <span>Order #</span>
         <span>Customer name</span>
         <span>Status</span>
         <button
@@ -148,6 +147,7 @@ export function InvoiceList({
           Due date {sort === "Due first" ? "↑" : "↓"}
         </button>
         <span>Amount</span>
+        <span>Balance Due</span>
       </div>
       {list.map(({ r, s, warning }) => (
         <div
@@ -171,7 +171,6 @@ export function InvoiceList({
           />
           <span data-title="Date">{displayDate(r.Date)}</span>
           <button className="invoiceNumber">{r.Number}</button>
-          <span data-title="Order #">{r["Order number"] || "—"}</span>
           <strong>{r.Customer}</strong>
           <div>
             <Badge state={s} />
@@ -179,10 +178,8 @@ export function InvoiceList({
             {warning && <small className="billBlock">{warning}</small>}
           </div>
           <span data-title="Due">{displayDate(r["Due date"])}</span>
-          <div>
-            <b>{money(+r.Amount)}</b>
-            {s.partial && <small>Open {money(s.balance / 100)}</small>}
-          </div>
+          <b data-title="Amount">{money(+r.Amount)}</b>
+          <b data-title="Balance Due">{money(s.balance / 100)}</b>
         </div>
       ))}
       {!list.length && <p>No matching invoices</p>}

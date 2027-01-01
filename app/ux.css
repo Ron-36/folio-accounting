@@ -429,3 +429,7 @@
     opacity: 0.85;
   }
 }
+.night .invoiceGrid,
+.night .invoiceRow [data-title]:before {
+  color: #d2deeb;
+}

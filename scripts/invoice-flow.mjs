@@ -90,7 +90,8 @@ try {
   await click("Edit draft");
   await field("Order number").fill("PO-42");
   await click("Save changes");
-  await p.getByText("PO-42").click();
+  await click("TEST-01");
+  await p.locator(".invoicePaper").getByText("PO-42").waitFor();
   await click("Create purchase bill");
   assert.equal(await field("Quantity").inputValue(), "3");
   await select("Vendor name *").selectOption("__new__");

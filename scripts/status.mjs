@@ -16,6 +16,19 @@ try {
   await click("Sales");
   await click("Invoices");
   await p.locator(".invoiceRow").first().waitFor();
+  const balance = (number) =>
+    p
+      .locator(".invoiceRow")
+      .filter({ hasText: number })
+      .locator('[data-title="Balance Due"]:last-child');
+  assert.equal(
+    await p.locator(".labelsRow > :last-child").textContent(),
+    "Balance Due",
+  );
+  assert.equal(await p.locator(".labelsRow").getByText("Order #").count(), 0);
+  assert.equal(await balance("INV-1055").textContent(), "₹24,000");
+  assert.equal(await balance("INV-1054").textContent(), "₹24,000");
+  assert.equal(await balance("INV-1051").textContent(), "₹0");
   async function sizes(selector) {
     for (const width of [320, 375, 480, 768, 1024, 1150, 1151, 1366]) {
       await p.setViewportSize({ width, height: 820 });
@@ -47,6 +60,7 @@ try {
     .filter({ hasText: "INV-1054" })
     .getByText("Paid", { exact: true })
     .waitFor();
+  assert.equal(await balance("INV-1054").textContent(), "₹0");
   assert.deepEqual(alert, []);
   console.log(
     "Invoice layouts, mail cancellation, sent confirmation and payment passed",
