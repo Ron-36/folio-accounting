@@ -32,6 +32,25 @@ try {
   async function sizes(selector) {
     for (const width of [320, 375, 480, 768, 1024, 1150, 1151, 1366]) {
       await p.setViewportSize({ width, height: 820 });
+      if (selector === ".invoiceList") {
+        const name = p.locator(".invoiceRow > strong").first();
+        assert.equal(
+          await name.evaluate((el) => getComputedStyle(el).fontSize),
+          "13px",
+        );
+        assert(
+          await name.evaluate((el) => {
+            const sample = el.cloneNode();
+            sample.textContent =
+              "Lotus School Supplies and Industrial Chemicals Private Limited";
+            el.replaceWith(sample);
+            const fits = sample.scrollWidth <= sample.clientWidth + 1;
+            sample.replaceWith(el);
+            return fits;
+          }),
+          "Customer name overflow at " + width,
+        );
+      }
       assert(
         await p
           .locator(selector)
