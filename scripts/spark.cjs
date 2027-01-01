@@ -1,3 +1,4 @@
+process.env.NEXT_PUBLIC_SPARK_DEMO = "1";
 const assert = require("node:assert/strict");
 const { initializeApp } = require("firebase/app");
 const {
@@ -40,6 +41,14 @@ async function client(email, login = false) {
   return { app, auth, db, uid: user.uid };
 }
 async function run() {
+  const env =
+    await require("@firebase/rules-unit-testing").initializeTestEnvironment({
+      projectId: "demo-folio",
+      firestore: {
+        rules: require("fs").readFileSync("firestore.demo.rules", "utf8"),
+      },
+    });
+  await env.cleanup();
   const email = crypto.randomUUID() + "@example.test";
   const a = await client(email),
     b = await client("other-" + email);

@@ -13,6 +13,13 @@ import {
 import type { Row } from "./model";
 import { check, entries } from "./books";
 
+import { getFunctions, httpsCallable } from "firebase/functions";
+export const demoWrites = process.env.NEXT_PUBLIC_SPARK_DEMO === "1";
+export async function trusted(app: FirebaseApp, data: object) {
+  return (
+    await httpsCallable<object, string>(getFunctions(app), "booksWrite")(data)
+  ).data;
+}
 function context(app: FirebaseApp) {
   const user = getAuth(app).currentUser;
   check(user, "Sign in again");
@@ -24,6 +31,8 @@ export async function createCompany(
   owner?: string,
 ) {
   const { db, uid, email } = context(app);
+  if (!demoWrites)
+    return trusted(app, { action: "create", name, owner: owner || "" });
   const ref = owner
     ? doc(db, "companies", "first-" + uid)
     : doc(collection(db, "companies"));
@@ -73,6 +82,10 @@ export async function changeMember(
     target !== uid && /^[a-zA-Z0-9_-]{20,128}$/.test(target),
     "Enter another Folio account ID",
   );
+  if (!demoWrites) {
+    await trusted(app, { action: "member", id, target, access: role });
+    return;
+  }
   const ref = doc(db, "companies", id),
     batch = writeBatch(db);
   const name = (await getDoc(ref)).data()?.name;
@@ -103,6 +116,7 @@ export async function persist(
   const { db, uid } = context(app),
     ref = doc(db, "companies", id);
   const personal = r.Type === "Personal profile";
+  check(personal || demoWrites, "Use trusted posting");
   const draft = r.Type === "Invoices";
   const stored = draft ? draftRecord(r) : r;
   const target = personal
