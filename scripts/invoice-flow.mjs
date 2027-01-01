@@ -112,7 +112,7 @@ try {
   await click("Clone invoice");
   assert.match(
     await field("Invoice number *").inputValue(),
-    /^INV\/\d{2}-\d{2}\/\d+$/,
+    /^INV\/\d{2}\/\d{2}-\d+$/,
   );
   await click("Cancel");
   await click("Void invoice");

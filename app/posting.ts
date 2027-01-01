@@ -1,17 +1,34 @@
 import type { Row } from "./model";
 import { check } from "./books";
 
+function financialYear(day: string) {
+  const year = Number(day.slice(0, 4)) - (Number(day.slice(5, 7)) < 4 ? 1 : 0);
+  return [String(year).slice(-2), String(year + 1).slice(-2)].join("/");
+}
+
 export function numbering(day: string, rows: Row[]) {
   if (!day) return "";
-  const year = Number(day.slice(0, 4)) - (Number(day.slice(5, 7)) < 4 ? 1 : 0);
-  const prefix =
-    "INV/" + String(year).slice(-2) + "-" + String(year + 1).slice(-2) + "/";
-  const last = rows.reduce((n, r) => {
-    if (r.Type !== "Invoices" || !r.Number.startsWith(prefix)) return n;
-    const suffix = r.Number.slice(prefix.length);
-    return /^\d{1,6}$/.test(suffix) ? Math.max(n, Number(suffix)) : n;
+  const year = financialYear(day);
+  const prefix = "INV/" + year + "-";
+  const previous = "INV/" + year.replace("/", "-") + "/";
+  // Only unqualified legacy numbers need the invoice date to identify their year.
+  const last = rows.reduce((max, row) => {
+    if (row.Type !== "Invoices" || !row.Number) return max;
+    const number = row.Number.trim();
+    const suffix = number.startsWith(prefix)
+      ? number.slice(prefix.length)
+      : number.startsWith(previous)
+        ? number.slice(previous.length)
+        : number.startsWith("INV-") &&
+            row.Date &&
+            financialYear(row.Date) === year
+          ? number.slice(4)
+          : "";
+    return /^\d+$/.test(suffix) && Number.isSafeInteger(Number(suffix))
+      ? Math.max(max, Number(suffix))
+      : max;
   }, 0);
-  return prefix + String(last + 1).padStart(5, "0");
+  return prefix + String(last + 1);
 }
 export function isPosted(r: Row, rows: Row[]) {
   return (

@@ -49,9 +49,9 @@ const pay = {
 const start = "2026-04-01",
   end = "2026-04-30";
 test("April numbering resets and skips reserved numbers", () => {
-  expect(numbering(start, [inv])).toBe("INV/26-27/00010");
-  expect(numbering("2027-03-31", [inv])).toBe("INV/26-27/00010");
-  expect(numbering("2027-04-01", [inv])).toBe("INV/27-28/00001");
+  expect(numbering(start, [inv])).toBe("INV/26/27-10");
+  expect(numbering("2027-03-31", [inv])).toBe("INV/26/27-10");
+  expect(numbering("2027-04-01", [inv])).toBe("INV/27/28-1");
 });
 test("draft stays out of all posted reports until dispatch", () => {
   const rows = postedRows([inv, item, bill]);
@@ -125,4 +125,21 @@ test("GST matches require a tax split and GSTIN", () => {
 test("reminders only request the remaining balance", () => {
   expect(reminderLinks(inv, [pay]).message).toContain("200.00");
   expect(reminders([inv, { ...pay, Amount: "236" }], end)).toHaveLength(0);
+});
+
+test("continues plain invoice IDs in their Indian financial year only", () => {
+  const rows = [1, 2, 3, 4].map((n) => ({
+    ...inv,
+    Date: "2027-01-01",
+    Number: "INV-" + n,
+  }));
+  rows.push(
+    { ...inv, Date: "2026-03-31", Number: "INV-50" },
+    { ...inv, Type: "Bills", Number: "INV-51" },
+  );
+  expect(numbering("2027-01-02", rows)).toBe("INV/26/27-5");
+  expect(numbering("2027-04-01", rows)).toBe("INV/27/28-1");
+  expect(
+    numbering("2026-04-01", [...rows, inv, { ...inv, Number: "INV/26/27-10" }]),
+  ).toBe("INV/26/27-11");
 });
