@@ -41,7 +41,7 @@ import { Editor } from "./editor";
 import { Dashboard } from "./dashboard";
 import { Operations } from "./operations-view";
 import { inventory, pages, reminders } from "./operations";
-import { todayIST } from "./delivery";
+import { status, todayIST } from "./delivery";
 import { postedRows } from "./posting";
 import { Button } from "./button";
 const nav: [string, typeof Box, string[]?][] = [
@@ -418,6 +418,9 @@ export default function Home({
                               "Type",
                               "Date",
                               "Reference",
+                              ...(page === "Bills"
+                                ? ["Due date", "Status", "Balance"]
+                                : []),
                               "Amount",
                             ].map((s) => (
                               <th key={s}>{s}</th>
@@ -428,6 +431,8 @@ export default function Home({
                           {visible
                             .filter((r) => dash || match(r))
                             .map((r) => {
+                              const bill =
+                                page === "Bills" ? status(r, rows) : null;
                               const Icon =
                                 r.Type === "Payments Received"
                                   ? ArrowDownLeft
@@ -473,6 +478,16 @@ export default function Home({
                                       r.Reason ||
                                       "—"}
                                   </td>
+                                  {bill && (
+                                    <>
+                                      <td>{r["Due date"]}</td>
+                                      <td>
+                                        {bill.partial ? "Part paid · " : ""}
+                                        {bill.label}
+                                      </td>
+                                      <td>{money(bill.balance / 100)}</td>
+                                    </>
+                                  )}
                                   <td>
                                     {r.Amount || r.Rate
                                       ? money(+(r.Amount || r.Rate))
@@ -546,6 +561,26 @@ export default function Home({
                     Posted · Use a credit or correcting journal for changes.
                   </p>
                 )}
+                {editing.id &&
+                  editing.Type === "Bills" &&
+                  canWrite &&
+                  status(editing, rows).balance > 0 && (
+                    <Button
+                      variant="outline"
+                      onClick={() =>
+                        editor("Payments Made", {
+                          Type: "Payments Made",
+                          Vendor: editing.Vendor,
+                          Bill: editing.Number,
+                          Date: todayIST(),
+                          Method: "Bank transfer",
+                          Amount: String(status(editing, rows).balance / 100),
+                        })
+                      }
+                    >
+                      Record payment
+                    </Button>
+                  )}
                 {editing.id && editing.Type === "Recurring Invoices" && (
                   <div className="tools flex">
                     <span>
@@ -576,7 +611,9 @@ export default function Home({
                     (!complete && !editing.Type.endsWith("profile")) ||
                     !!editing.Dispatched ||
                     !allowed(w.role, editing.Type) ||
-                    (!!editing.id && financial.includes(editing.Type))
+                    (!!editing.id &&
+                      (financial.includes(editing.Type) ||
+                        editing.Type === "Inventory Adjustments"))
                   }
                   initial={editing}
                   rows={rows}

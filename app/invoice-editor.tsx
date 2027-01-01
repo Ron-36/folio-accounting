@@ -1,3 +1,4 @@
+import { HsnField } from "./hsn";
 import { todayIST } from "./delivery";
 import { numbering } from "./posting";
 import { useState } from "react";
@@ -54,7 +55,11 @@ export function InvoiceEditor({
     update((old) => old.map((l, j) => (i === j ? { ...l, ...data } : l)));
   }
   function lineTax(c?: Row, item?: Row) {
-    const code = c?.["Default tax"];
+    const code = categoriesGST.includes(c?.["Default tax"] || "")
+      ? c?.["Default tax"]
+      : categoriesGST.includes(item?.["Tax preference"] || "")
+        ? item?.["Tax preference"]
+        : c?.["Default tax"];
     const rate = String(Number(item?.["Tax %"] || 0));
     const opt =
       options.find((x) => x.Name === code) ||
@@ -315,16 +320,23 @@ export function InvoiceEditor({
           } catch {}
           return (
             <div className="docLine" key={i}>
-              <label>
-                Item details{picker("Items", l.Item, i)}
-                <input
-                  aria-label={"Description " + (i + 1)}
-                  placeholder="Description"
-                  value={l.Description || ""}
-                  onChange={(e) => change(i, { Description: e.target.value })}
+              <div className="lineIdentity">
+                <label>
+                  Item details{picker("Items", l.Item, i)}
+                  <input
+                    aria-label={"Description " + (i + 1)}
+                    placeholder="Description"
+                    value={l.Description || ""}
+                    onChange={(e) => change(i, { Description: e.target.value })}
+                  />
+                </label>
+                <HsnField
+                  line={l}
+                  index={i}
+                  item={list("Items").find((x) => x.Name === l.Item)}
+                  set={(HSN) => change(i, { HSN })}
                 />
-                {l.HSN && <small>HSN/SAC {l.HSN}</small>}
-              </label>
+              </div>
               {["Quantity", "Rate"].map((k) => (
                 <label key={k}>
                   {k}

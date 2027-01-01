@@ -52,11 +52,16 @@ try {
     "Rate *": "500",
     "Unit *": "m",
     "SKU *": "FAB1",
+    "HSN/SAC *": "5208",
   }))
     await field(k).fill(v);
   await click("Save");
   await p.getByLabel(/^Quantity/).fill("2");
   assert.equal(await field("tax 1").inputValue(), "GST18 [18%]");
+  assert.equal(await field("HSN/SAC 1").inputValue(), "5208");
+  await field("HSN/SAC 1").fill("7878");
+  await p.getByText(/HSN.*does not match/).waitFor();
+  await field("HSN/SAC 1").fill("5208");
   await click("Add line");
   await field("item 2").selectOption("Fabric");
   await field("tax 2").selectOption("__new__");
@@ -92,6 +97,10 @@ try {
   await click("Save vendor");
   await field("Bill number *").fill("B-42");
   await field("Rate (₹)").fill("240");
+  assert.equal(await field("HSN/SAC 1").inputValue(), "5208");
+  await field("HSN/SAC 1").fill("7878");
+  await p.getByText(/HSN.*does not match/).waitFor();
+  await field("HSN/SAC 1").fill("5208");
   await click("Post bill");
   await p.getByText("TEST-01").click();
   const download = p.waitForEvent("download");

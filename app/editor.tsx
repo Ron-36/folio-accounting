@@ -22,6 +22,19 @@ export function Editor({
   const { Type } = initial;
   const [r, set] = useState<Row>({
       ...(Type === "Items" ? { Kind: "Goods" } : {}),
+      ...(Type === "Company profile"
+        ? {
+            Country: "India",
+            Currency: "INR",
+            "Time zone": "Asia/Kolkata",
+            "Fiscal year": "April – March",
+            "Organisation language": "English",
+            "Communication language": "English",
+          }
+        : {}),
+      ...(Type === "Customers"
+        ? { "Customer type": "Business", Language: "English" }
+        : {}),
       Date: date(),
       Supply: "Intra-state",
       ...initial,
@@ -33,6 +46,28 @@ export function Editor({
   const list = (type: string) => rows.filter((x) => x.Type === type);
   const choices: Record<string, string[]> = {
     Kind: ["Goods", "Service"],
+    Item: list("Items")
+      .filter((x) => x.Kind !== "Service")
+      .map((x) => x.Name),
+    ...(Type.startsWith("Payments")
+      ? {
+          Customer: list("Customers").map((x) => x.Name),
+          Vendor: list("Vendors").map((x) => x.Name),
+        }
+      : {}),
+    "Customer type": ["Business", "Individual"],
+    Communication: ["Email", "SMS", "Email and SMS", "WhatsApp"],
+    "Preferred vendor": list("Vendors").map((x) => x.Name),
+    "Tax preference": [
+      "Taxable",
+      "Non-taxable",
+      "Non-GST supply",
+      "Out of scope",
+    ],
+    Country: ["India"],
+    Currency: ["INR"],
+    "Time zone": ["Asia/Kolkata"],
+    "Fiscal year": ["April – March"],
     State: states,
     "Place of supply": states,
     "Payment terms": terms.slice(0, -1),
@@ -60,7 +95,11 @@ export function Editor({
       )
       .map((x) => x.Number),
     Bill: list("Bills")
-      .filter((x) => x.Vendor === r.Vendor)
+      .filter(
+        (x) =>
+          x.Vendor === r.Vendor &&
+          (x.Number === initial.Bill || outstanding(x, rows) > 0),
+      )
       .map((x) => x.Number),
   };
   const items = list("Items");
@@ -116,6 +155,7 @@ export function Editor({
             const k = raw.replace("?", ""),
               required =
                 k === raw ||
+                (k === "HSN/SAC" && r.Kind !== "Service") ||
                 (Type === "Company profile" &&
                   ["Address", "State"].includes(k));
             if (k === "Reminders") return null;
@@ -149,6 +189,7 @@ export function Editor({
                                         ...(item
                                           ? {
                                               Rate: item.Rate,
+                                              HSN: item["HSN/SAC"] || "",
                                               Tax: item["Tax %"] || "0",
                                             }
                                           : {}),
@@ -216,10 +257,23 @@ export function Editor({
                 set({
                   ...r,
                   [k]: e.target.value,
+                  ...((k === "Invoice" || k === "Bill") &&
+                  Type.startsWith("Payments")
+                    ? {
+                        Amount: String(
+                          outstanding(
+                            list(k + "s").find(
+                              (x) => x.Number === e.target.value,
+                            ) || { Amount: "0" },
+                            rows,
+                          ) / 100 || "",
+                        ),
+                      }
+                    : {}),
                   ...(k === "Customer"
-                    ? { Invoice: "" }
+                    ? { Invoice: "", Amount: "" }
                     : k === "Vendor"
-                      ? { Bill: "" }
+                      ? { Bill: "", Amount: "" }
                       : {}),
                 }),
             };

@@ -1,3 +1,4 @@
+import { HsnField } from "./hsn";
 import { useState } from "react";
 import { Row, date, money } from "./model";
 import { states, terms, due, taxes, gst } from "./india";
@@ -123,6 +124,7 @@ export function PurchaseEditor({
   function chooseItem(i: number, item?: Row) {
     const rate = String(Number(item?.["Tax %"] || 0));
     const code =
+      codes.find((t) => t.Name === item?.["Tax preference"]) ||
       codes.find((c) => c.Name === gst(rate)) ||
       codes.find(
         (c) =>
@@ -559,32 +561,35 @@ export function PurchaseEditor({
             (readonly ? l.Tax + "%" : "");
           return (
             <div key={i} className="purchaseLine">
-              <label>
-                Item {i + 1} *
-                <select
-                  required
-                  value={l.Item}
-                  onChange={(e) =>
-                    e.target.value === "__new__"
-                      ? newRecord("Items", i)
-                      : chooseItem(
-                          i,
-                          list("Items").find((x) => x.Name === e.target.value),
-                        )
-                  }
-                >
-                  <option value="">Select item</option>
-                  {options(names("Items"), l.Item)}
-                  <option value="__new__">+ New item</option>
-                </select>
-                {(l.Unit || l.HSN) && (
-                  <small>
-                    {[l.Unit, l.HSN && "HSN " + l.HSN]
-                      .filter(Boolean)
-                      .join(" · ")}
-                  </small>
-                )}
-              </label>
+              <div className="lineIdentity">
+                <label>
+                  Item {i + 1} *
+                  <select
+                    required
+                    value={l.Item}
+                    onChange={(e) =>
+                      e.target.value === "__new__"
+                        ? newRecord("Items", i)
+                        : chooseItem(
+                            i,
+                            list("Items").find(
+                              (x) => x.Name === e.target.value,
+                            ),
+                          )
+                    }
+                  >
+                    <option value="">Select item</option>
+                    {options(names("Items"), l.Item)}
+                    <option value="__new__">+ New item</option>
+                  </select>
+                </label>
+                <HsnField
+                  line={l}
+                  index={i}
+                  item={list("Items").find((x) => x.Name === l.Item)}
+                  set={(HSN) => change(i, { HSN })}
+                />
+              </div>
               <label>
                 Account
                 <select

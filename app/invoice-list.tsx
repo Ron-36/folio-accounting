@@ -373,11 +373,13 @@ export function InvoiceView({
                   {issues.map((x) => (
                     <li key={x.item}>
                       <b>{x.item}</b> · Need {x.need} {x.unit} · Available{" "}
+                      {x.mismatch &&
+                        "HSN/SAC mismatch. Edit draft and select the item again. "}
                       {x.stock} · Short {x.short} {x.unit}
                     </li>
                   ))}
                 </ul>
-                {canWrite && (
+                {canWrite && !issues.some((x) => x.mismatch) && (
                   <Button
                     variant="outline"
                     onClick={() =>
@@ -394,6 +396,7 @@ export function InvoiceView({
                             );
                             return {
                               Item: item,
+                              HSN: master?.["HSN/SAC"] || "",
                               Unit: unit,
                               Quantity: String(short),
                               Rate: master?.Cost || "",

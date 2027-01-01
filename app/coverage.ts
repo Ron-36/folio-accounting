@@ -34,9 +34,11 @@ export function canRevise(r: Row, rows: Row[]) {
     )
   );
 }
-function quantities(r: Row) {
+function quantities(r: Row, masters?: Map<string, Row>) {
   const amounts = new Map<string, number>();
   for (const l of JSON.parse(r.Lines || "[]") as Row[]) {
+    if (masters && (masters.get(l.Item)?.["HSN/SAC"] || "") !== (l.HSN || ""))
+      continue;
     amounts.set(l.Item, (amounts.get(l.Item) || 0) + paise(l.Quantity));
   }
   return amounts;
@@ -47,7 +49,8 @@ export function purchaseCoverage(rows: Row[], today = todayIST()) {
   );
   const bills = new Set<string>(),
     available = new Map<string, number>(),
-    reserved = new Set<string>();
+    reserved = new Set<string>(),
+    adjusted = new Map<string, number>();
   const sent = new Set(rows.map((x) => x.Dispatched).filter(Boolean));
   const cancelled = new Set(rows.map((x) => x.Reversal).filter(Boolean));
   const settled = new Set(
@@ -57,6 +60,7 @@ export function purchaseCoverage(rows: Row[], today = todayIST()) {
       )
       .map((x) => x.Invoice),
   );
+  const returned = new Map<string, number>();
   const add = (item: string, n: number) =>
     available.set(item, (available.get(item) || 0) + n);
   for (const x of rows) {
@@ -70,27 +74,59 @@ export function purchaseCoverage(rows: Row[], today = todayIST()) {
     } else if (x.Date > today) continue;
     else if (x.Type === "Inventory Adjustments") {
       const n = Number(x["Quantity change"]);
-      if (Number.isFinite(n) && n < 0) add(x.Item, Math.round(n * 100));
+      if (Number.isFinite(n))
+        adjusted.set(x.Item, (adjusted.get(x.Item) || 0) + Math.round(n * 100));
+      continue;
+    } else if (x.Type === "Credit Notes" && !x.Reversal && x.Invoice) {
+      const ref = rows.find(
+        (r) =>
+          r.Type === "Invoices" &&
+          r.Number === x.Invoice &&
+          r.Customer === x.Customer,
+      );
+      if (ref && !cancelled.has(ref.id))
+        for (const [item, n] of quantities(x)) {
+          const key = JSON.stringify([ref.id, item]);
+          const used = returned.get(key) || 0;
+          const restored = Math.min(
+            n,
+            Math.max(0, (quantities(ref).get(item) || 0) - used),
+          );
+          returned.set(key, used + restored);
+          add(item, restored);
+        }
       continue;
     } else if (x.Type !== "Bills" && x.Type !== "Vendor Credits") continue;
-    for (const [item, n] of quantities(x)) {
+    for (const [item, n] of quantities(
+      x,
+      x.Type === "Bills" ? items : undefined,
+    )) {
       if (x.Type === "Bills") bills.add(item);
       add(item, x.Type === "Bills" ? n : -n);
     }
   }
   return (invoice: Row) => {
     const issues = [];
+    const matching = quantities(invoice, items);
     for (const [item, qty] of quantities(invoice)) {
       const master = items.get(item);
       if (master?.Kind === "Service") continue;
-      const stock = Math.max(
-        0,
-        (available.get(item) || 0) + (reserved.has(invoice.id) ? qty : 0),
-      );
+      const mismatch =
+        matching.get(item) !== qty ||
+        (master?.Kind === "Goods" && !master["HSN/SAC"]);
+      const stock = mismatch
+        ? 0
+        : Math.max(
+            0,
+            (available.get(item) || 0) +
+              Math.min(0, adjusted.get(item) || 0) +
+              (reserved.has(invoice.id) ? qty : 0),
+          );
       if (!bills.has(item) || qty > stock)
         issues.push({
           item,
           unit: master?.Unit || "",
+          mismatch,
           missing: !bills.has(item),
           need: qty / 100,
           stock: stock / 100,
@@ -102,6 +138,10 @@ export function purchaseCoverage(rows: Row[], today = todayIST()) {
 }
 export function requireCoverage(invoice: Row, rows: Row[]) {
   const issues = purchaseCoverage(rows)(invoice);
+  check(
+    !issues.some((x) => x.mismatch),
+    "HSN/SAC does not match. Edit the invoice and select the item again.",
+  );
   check(
     !issues.length,
     "Purchase bill required or quantity insufficient for " +

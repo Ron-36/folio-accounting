@@ -9,8 +9,9 @@ const company = {
   Email: "demo@example.com",
 };
 const customer = { Type: "Customers", Name: "Buyer", State: "Gujarat" };
-const item = { Type: "Items", Name: "Fabric", Unit: "kg" };
+const item = { Type: "Items", "HSN/SAC": "5208", Name: "Fabric", Unit: "kg" };
 const line = {
+  HSN: "5208",
   Item: "Fabric",
   Quantity: "2",
   Rate: "500",
@@ -52,7 +53,9 @@ test("supply, stored customer and item checks", () => {
   expect(save().Amount).toBe("1180");
   expect(() => save({ Customer: "Unknown" })).toThrow();
   expect(() =>
-    save({ Lines: JSON.stringify([{ ...line, Item: "Unknown" }]) }),
+    save({
+      Lines: JSON.stringify([{ ...line, HSN: "5208", Item: "Unknown" }]),
+    }),
   ).toThrow();
   expect(() => save({ Supply: "Inter-state" })).toThrow();
   expect(() =>
@@ -76,3 +79,7 @@ test.each(["TDS", "TCS"])(
 );
 test("two line totals", () =>
   expect(invoiceTotal([line, { ...line, Tax: "5" }], row).gross).toBe(223000));
+test("rejects an altered invoice code", () =>
+  expect(() =>
+    save({ Lines: JSON.stringify([{ ...line, HSN: "7878" }]) }),
+  ).toThrow(/HSN/));

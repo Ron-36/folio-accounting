@@ -1,3 +1,6 @@
+import { inventory } from "./operations";
+import { postedRows } from "./posting";
+import { todayIST } from "./delivery";
 import { canRevise, requireCoverage } from "./coverage";
 import { reverseInvoice, status } from "./delivery";
 import { treatment, expenseAccounts, modes, discountModes } from "./purchase";
@@ -74,7 +77,9 @@ export function validate(
     (remove ||
       old.Name !== input.Name?.trim() ||
       (old.Kind || "Goods") !== (input.Kind || "Goods") ||
-      old.Unit !== input.Unit?.trim())
+      old.Unit !== input.Unit?.trim() ||
+      (!!old["HSN/SAC"] && old["HSN/SAC"] !== input["HSN/SAC"]?.trim()) ||
+      (old["Opening stock"] || "0") !== (input["Opening stock"]?.trim() || "0"))
   ) {
     check(
       !rows.some(
@@ -83,11 +88,13 @@ export function validate(
           (x.Lines &&
             JSON.parse(x.Lines).some((l: Row) => l.Item === old.Name)),
       ),
-      "Linked items must keep their name, unit and type",
+      "Linked items must keep their name, unit, type, HSN/SAC and opening stock",
     );
   }
   if (t === "Items" && input.Kind)
     check(["Goods", "Service"].includes(input.Kind), "Choose goods or service");
+  if (old && t === "Inventory Adjustments")
+    check(false, "Record a correcting adjustment to preserve stock history");
   if (remove) {
     check(old && !t.endsWith("profile"), "Cannot remove");
     return old;
@@ -149,6 +156,14 @@ export function validate(
       r.Number.length <= 64 && !/[\r\n]/.test(r.Number),
       "Invalid document number",
     );
+  if (t === "Items") {
+    if (r.Kind !== "Service" || r["HSN/SAC"])
+      check(
+        /^\d{4}(?:\d{2}){0,2}$/.test(r["HSN/SAC"] || ""),
+        "Enter a 4, 6 or 8 digit HSN/SAC",
+      );
+    if (r.Cost) paise(r.Cost);
+  }
   if (r.Rate) paise(r.Rate);
   if (r["Reorder level"]) paise(r["Reorder level"]);
   if (r["Opening stock"]) paise(r["Opening stock"]);
@@ -162,6 +177,19 @@ export function validate(
         ),
       "Select a goods item and enter a non-zero quantity",
     );
+  if (t === "Inventory Adjustments") {
+    check(r.Date <= todayIST(), "Cannot adjust future stock");
+    const data = inventory([
+      ...postedRows(rows.filter((x) => x.id !== r.id)),
+      r,
+    ]);
+    check(
+      !data.movements.some(
+        (x) => x[1] === r.Item && x[0] >= r.Date && Number(x[6]) < 0,
+      ),
+      "Adjustment exceeds available stock",
+    );
+  }
   if (r["Tax %"]) check(paise(r["Tax %"]) <= 10000, "Invalid tax rate");
   if (r.Reminders)
     check(["Off", "Weekly"].includes(r.Reminders), "Invalid reminder schedule");
@@ -252,7 +280,14 @@ export function validate(
         "Choose a saved customer",
       );
       l.Unit = item.Unit || "";
-      l.HSN = item["HSN/SAC"] || "";
+      check(
+        item.Kind === "Service" || item["HSN/SAC"],
+        "Enter HSN in Items first for " + item.Name,
+      );
+      check(
+        (l.HSN || "") === (item["HSN/SAC"] || ""),
+        "HSN/SAC does not match for " + item.Name + ". Check again.",
+      );
     }
     r.Lines = JSON.stringify(lines);
     if (r.Attachments) {
@@ -301,7 +336,14 @@ export function validate(
         const item = rows.find((x) => x.Type === "Items" && x.Name === l.Item);
         check(item, "Choose a saved item");
         l.Unit = item.Unit || "";
-        l.HSN = item["HSN/SAC"] || "";
+        check(
+          item.Kind === "Service" || item["HSN/SAC"],
+          "Enter HSN in Items first for " + item.Name,
+        );
+        check(
+          (l.HSN || "") === (item["HSN/SAC"] || ""),
+          "HSN/SAC does not match for " + item.Name + ". Check again.",
+        );
         const code = options.find((x) => x.Name === l.Code);
         if (l.Code)
           check(code && paise(code.Rate) === paise(l.Tax), "Check line tax");
@@ -365,12 +407,7 @@ export function validate(
         (x) => x.Type === k + "s" && x.Number === r[k] && x[party] === r[party],
       );
       check(ref, "Invalid reference");
-      const remaining = sale
-        ? outstanding(ref, rows)
-        : paise(ref.Amount) -
-          rows
-            .filter((x) => x.Bill === ref.Number && x.Vendor === ref.Vendor)
-            .reduce((n, x) => n + paise(x.Amount), 0);
+      const remaining = outstanding(ref, rows);
       check(paise(r.Amount) <= remaining, "Amount exceeds outstanding balance");
     }
   entries(r);

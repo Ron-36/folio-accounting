@@ -30,13 +30,13 @@ const contact = "Name,Email?,Phone?,GSTIN?,Address?,Payment terms?",
 export const forms: Record<string, string> = {
   Journals: "Date,Number,Debit,Credit,Amount,Reason",
   Items:
-    "Name,SKU,Unit,Rate,Kind?,Cost?,Opening stock?,Reorder level?,Tax %?,HSN/SAC?,Description?",
+    "Name,SKU,Unit,Rate,Kind?,Cost?,Opening stock?,Reorder level?,Tax %?,HSN/SAC?,Description?,Purchase description?,Preferred vendor?,Tax preference?",
   Taxes: "Name,Rate",
   Salespersons: "Name",
   "Inventory Adjustments": "Item,Date,Quantity change,Reason",
   Customers:
     contact +
-    ",State?,Shipping address?,Place of supply?,GST treatment?,Default tax?",
+    ",State?,Shipping address?,Place of supply?,GST treatment?,Default tax?,Customer type?,Salutation?,First name?,Last name?,Company name?,Work phone?,Language?,Communication?,PAN?,Contact persons?,Custom fields?,Reporting tags?,Remarks?",
   Quotes: "Customer,Number,Date,Expiry date,Supply,Lines",
   "Sales Orders": "Customer,Number,Date,Delivery date?,Supply,Lines",
   Invoices:
@@ -59,7 +59,7 @@ export const forms: Record<string, string> = {
   Documents: "Name,Date,File",
   "Personal profile": "Name,Email,Phone?,Job title?",
   "Company profile":
-    "Name,Email,Phone?,Address?,State?,GSTIN?,Website?,Brand colour?,Invoice footer?,Reminders?",
+    "Name,Email,Phone?,Address?,State?,GSTIN?,Website?,Brand colour?,Invoice footer?,Reminders?,Industry?,Country?,City?,PIN code?,Primary contact?,PAN?,Organisation language?,Communication language?,Time zone?,Currency?,Fiscal year?",
 };
 export const categories = [
   "Operations",
@@ -167,6 +167,7 @@ export function seed() {
     Name: "Cotton roll",
     Kind: "Goods",
     SKU: "CT-01",
+    "HSN/SAC": "5208",
     Rate: "12000",
     Cost: "8500",
     Unit: "roll",
@@ -183,6 +184,7 @@ export function seed() {
     Lines: JSON.stringify([
       {
         Item: "Cotton roll",
+        HSN: "5208",
         Quantity: "2",
         Unit: "roll",
         Rate: "12000",

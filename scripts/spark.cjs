@@ -90,6 +90,7 @@ async function run() {
   await save(
     {
       Type: "Items",
+      "HSN/SAC": "5208",
       Name: "Cloth",
       SKU: "C",
       Rate: "100",
@@ -126,6 +127,7 @@ async function run() {
       DiscountMode: "Transaction discount",
       Lines: JSON.stringify([
         {
+          HSN: "5208",
           Item: "Cloth",
           Rate: "100",
           Quantity: "2",
@@ -150,7 +152,7 @@ async function run() {
       Terms: "Net 15",
       Supply: "Intra-state",
       Lines: JSON.stringify([
-        { Item: "Cloth", Quantity: "2", Rate: "100", Tax: "18" },
+        { HSN: "5208", Item: "Cloth", Quantity: "2", Rate: "100", Tax: "18" },
       ]),
     },
     await read(),

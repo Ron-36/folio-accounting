@@ -272,11 +272,14 @@ export function outstanding(r: Row, rows: Row[]) {
   return (
     paise(r.Amount) -
     rows
-      .filter(
-        (x) =>
-          ["Payments Received", "Credit Notes"].includes(x.Type) &&
-          x.Invoice === r.Number &&
-          x.Customer === r.Customer,
+      .filter((x) =>
+        r.Type === "Bills"
+          ? ["Payments Made", "Vendor Credits"].includes(x.Type) &&
+            x.Bill === r.Number &&
+            x.Vendor === r.Vendor
+          : ["Payments Received", "Credit Notes"].includes(x.Type) &&
+            x.Invoice === r.Number &&
+            x.Customer === r.Customer,
       )
       .reduce((s, x) => s + paise(x.Amount), 0)
   );

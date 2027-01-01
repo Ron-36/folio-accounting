@@ -40,7 +40,7 @@ async function main() {
     "Due date": "2026-02-07",
     Supply: "Inter-state",
     Lines: JSON.stringify([
-      { Item: "Test", Quantity: "2", Rate: "100", Tax: "18" },
+      { HSN: "5208", Item: "Test", Quantity: "2", Rate: "100", Tax: "18" },
     ]),
     Amount: "0.01",
   };
@@ -69,6 +69,7 @@ async function main() {
   });
   await create({
     Type: "Items",
+    "HSN/SAC": "5208",
     id: "item",
     Name: "Test",
     SKU: "A",

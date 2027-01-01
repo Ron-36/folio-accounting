@@ -53,8 +53,19 @@ try {
   await click("Post bill");
   await p.getByText("TEST-BILL-7").first().click();
   assert.equal(await p.locator(".docTotals h3 b").textContent(), "₹223");
+  const row = p.locator("tr").filter({ hasText: "TEST-BILL-7" });
+  await click("Record payment");
+  assert.equal(await field("Amount *").inputValue(), "223");
+  await field("Amount *").fill("100");
+  await click("Post transaction");
+  await row.getByText(/Part paid/).waitFor();
+  await row.click();
+  await click("Record payment");
+  assert.equal(await field("Amount *").inputValue(), "123");
+  await click("Post transaction");
+  await row.getByText("Paid", { exact: true }).waitFor();
   console.log(
-    "Vendor, address copy, saved selections, multiple GST rates, due date, posting, reopening and 8 widths passed",
+    "Partial and full vendor settlement, vendor, address copy, saved selections, multiple GST rates, due date, posting, reopening and 8 widths passed",
   );
 } catch (e) {
   console.log((await p.locator("body").innerText()).slice(-450));

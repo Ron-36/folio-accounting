@@ -10,6 +10,7 @@ const vendor = {
 };
 const item = {
   Type: "Items",
+  "HSN/SAC": "5208",
   Name: "Cloth",
   Rate: "140",
   Cost: "100",
@@ -17,6 +18,7 @@ const item = {
 };
 const rows = [vendor, item, { Type: "Company profile", State: "Gujarat" }];
 const line = {
+  HSN: "5208",
   Item: "Cloth",
   Rate: "100",
   Tax: "18",
@@ -73,7 +75,9 @@ test("line discounts, expense account and interstate GST", () => {
 });
 test("bill rejects missing records and mismatched rates", () => {
   expect(() => post({ Vendor: "Missing" })).toThrow(/vendor/);
-  expect(() => post({}, { ...line, Item: "Missing" })).toThrow(/item/);
+  expect(() => post({}, { ...line, HSN: "5208", Item: "Missing" })).toThrow(
+    /item/,
+  );
   expect(() => post({}, { ...line, Tax: "12" })).toThrow(/GST/);
 });
 test("saved vendor and item drive bill defaults", () => {
@@ -87,3 +91,5 @@ test("saved vendor and item drive bill defaults", () => {
   expect(screen.getByLabelText(/Rate/).value).toBe("100");
   expect(screen.getByLabelText(/GST \*/).value).toBe("GST18 [18%]");
 });
+test("rejects an altered bill code", () =>
+  expect(() => post({}, { ...line, HSN: "7878" })).toThrow(/HSN/));
