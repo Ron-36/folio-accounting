@@ -193,7 +193,7 @@ export function Editor({
       )}
       <fieldset className="fields" disabled={readonly}>
         {(Type === "Items"
-          ? "Name,Kind,Unit,HSN/SAC?,Tax preference?,Description?"
+          ? "Name,Kind,Unit?,HSN/SAC?,Tax preference?,Description?"
           : forms[Type] + (Type.endsWith("profile") ? "" : ",Notes?")
         )
           .split(",")
@@ -229,9 +229,8 @@ export function Editor({
               return (
                 <div key={k} className="unitField">
                   <label>
-                    {t("Unit")} *
+                    {t("Unit")}
                     <select
-                      required
                       value={r.Unit || ""}
                       onChange={(e) => {
                         const name = e.target.value;
@@ -240,12 +239,12 @@ export function Editor({
                           Unit: name,
                           UQC:
                             catalog.find((x) => x[0] === name)?.[1] ||
-                            initial.UQC ||
+                            (name && initial.UQC) ||
                             "",
                         });
                       }}
                     >
-                      <option value="">Select unit</option>
+                      <option value="">No unit</option>
                       {r.Unit && !catalog.some((x) => x[0] === r.Unit) && (
                         <option>{r.Unit}</option>
                       )}

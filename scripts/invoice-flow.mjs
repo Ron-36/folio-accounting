@@ -48,7 +48,7 @@ try {
   await click("Save");
   await field("item 1").selectOption("__new__");
   await p
-    .getByRole("combobox", { name: "Unit *", exact: true })
+    .getByRole("combobox", { name: "Unit", exact: true })
     .selectOption("m");
   for (const [k, v] of Object.entries({
     "Name *": "Fabric",

@@ -1,4 +1,5 @@
 "use client";
+import { ItemList } from "./item-list";
 import { demoWrites } from "./spark";
 import { Guide, Setup, History, translator } from "./guidance";
 import { Globe } from "lucide-react";
@@ -627,7 +628,17 @@ export default function Home({
                       )}
                     </div>
                   )}
-                  {page === "Invoices" ? (
+                  {page === "Items" ? (
+                    <ItemList
+                      key={JSON.stringify([uid, w.id])}
+                      items={visible.filter(match)}
+                      posted={posted}
+                      rows={rows}
+                      role={w.role}
+                      open={(item) => editor("Items", item)}
+                      save={canWrite ? w.save : undefined}
+                    />
+                  ) : page === "Invoices" ? (
                     <InvoiceList
                       rows={rows}
                       items={visible.filter(match)}

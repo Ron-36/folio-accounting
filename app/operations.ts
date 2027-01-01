@@ -82,7 +82,7 @@ export function inventory(rows: Row[], end = todayIST(), start = "") {
           Math.max(delta, 0),
           Math.max(-delta, 0),
           qty,
-          item.Unit,
+          item.Unit || "",
         ]);
     }
     if (!service) {
@@ -95,7 +95,7 @@ export function inventory(rows: Row[], end = todayIST(), start = "") {
           0,
           0,
           opening,
-          item.Unit,
+          item.Unit || "",
         ],
         ...lines,
       );
@@ -103,7 +103,7 @@ export function inventory(rows: Row[], end = todayIST(), start = "") {
       items.push([
         item.Name,
         item.SKU,
-        item.Unit,
+        item.Unit || "",
         qty,
         threshold,
         qty < 0 ? "Negative" : qty <= threshold ? "Low" : "OK",

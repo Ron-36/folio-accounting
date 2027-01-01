@@ -80,7 +80,7 @@ export function validate(
     (remove ||
       old.Name !== input.Name?.trim() ||
       (old.Kind || "Goods") !== (input.Kind || "Goods") ||
-      old.Unit !== input.Unit?.trim() ||
+      old.Unit !== (input.Unit?.trim() || undefined) ||
       (!!old["HSN/SAC"] && old["HSN/SAC"] !== input["HSN/SAC"]?.trim()) ||
       (old["Opening stock"] || "0") !== (input["Opening stock"]?.trim() || "0"))
   ) {
@@ -113,7 +113,7 @@ export function validate(
         (!old.Stock ||
           (old.Name === input.Name?.trim() &&
             old["Opening stock"] === input["Opening stock"] &&
-            old.Unit === input.Unit?.trim())),
+            old.Unit === (input.Unit?.trim() || undefined))),
       "Opening entries are locked",
     );
   }
@@ -212,6 +212,7 @@ export function validate(
       "Invalid document number",
     );
   if (t === "Items") {
+    if (!r.Unit) delete r.UQC;
     if (r.UQC) check(codes.includes(r.UQC), "Invalid UQC");
     if (r.Kind !== "Service" || r["HSN/SAC"])
       check(

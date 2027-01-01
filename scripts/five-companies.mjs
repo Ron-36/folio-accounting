@@ -98,7 +98,7 @@ async function exercise(n) {
     ]) {
       await click("New Item");
       await fill("Name *", name);
-      await select("Unit *", "pcs");
+      await select("Unit", "pcs");
       await fill("HSN/SAC *", hsn);
       await save();
     }

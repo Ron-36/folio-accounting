@@ -361,3 +361,71 @@
   background: white;
   padding: 10px 0;
 }
+.itemTools {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 0 14px;
+}
+.itemRemove {
+  margin: 6px 0 10px auto;
+  color: #bd2737;
+  background: #ffedef;
+}
+.itemMobile {
+  display: none;
+}
+.table .itemGrid input[type="checkbox"] {
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  accent-color: #008560;
+  cursor: pointer;
+}
+.itemGrid :is(th, td):first-child {
+  width: 48px;
+  padding-right: 4px;
+}
+.itemGrid td,
+.itemGrid td button {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.itemGrid td button {
+  min-height: 32px;
+  width: 100%;
+}
+.itemGrid td:nth-child(2) {
+  width: 38%;
+}
+.itemGrid td:nth-child(3) {
+  font-variant-numeric: tabular-nums;
+}
+@media (max-width: 760px) {
+  .itemMobile {
+    display: flex;
+  }
+  .table .itemGrid tr {
+    grid-template-columns: 30px minmax(0, 1fr);
+    gap: 6px;
+  }
+  .table .itemGrid tr td:nth-child(2) {
+    grid-area: 1/2;
+    width: auto;
+  }
+  .table .itemGrid tr td:is(:nth-child(3), :nth-child(4), :last-child) {
+    grid-area: auto/2;
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+    max-width: none;
+    text-align: right;
+    align-items: baseline;
+  }
+  .itemGrid td[data-label]:before {
+    content: attr(data-label);
+    font-weight: 400;
+    flex: none;
+    opacity: 0.85;
+  }
+}
