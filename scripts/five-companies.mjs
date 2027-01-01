@@ -98,10 +98,7 @@ async function exercise(n) {
     ]) {
       await click("New Item");
       await fill("Name *", name);
-      await fill("SKU *", name);
-      await fill("Unit *", "pcs");
-      await fill("Rate *", 100);
-      await fill("Cost", 50);
+      await select("Unit *", "pcs");
       await fill("HSN/SAC *", hsn);
       await save();
     }
@@ -118,6 +115,7 @@ async function exercise(n) {
       await fill("Invoice number *", "INV-" + i);
       await field("customer").selectOption(customer);
       await field("item 1").selectOption(name);
+      await fill("Rate", 100);
       assert.equal(
         await field("HSN/SAC 1").inputValue(),
         name === "Pencil" ? "9609" : "4802",
@@ -144,6 +142,7 @@ async function exercise(n) {
         i === 1 ? "9609" : "4802",
       );
       await fill("Quantity", 10);
+      await fill("Rate (₹)", 50);
       await select("GST *", "GST18 [18%]");
       await save("Post bill");
       await row("B-" + i).click();

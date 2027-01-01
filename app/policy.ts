@@ -1,5 +1,6 @@
 import { valueStock, postedInvoice } from "./valuation";
 import { credit } from "./credits";
+import { units, codes } from "./units";
 import { inventory } from "./operations";
 import { postedRows } from "./posting";
 import { todayIST } from "./delivery";
@@ -132,13 +133,15 @@ export function validate(
     check(
       typeof v === "string" &&
         v.length <=
-          (k === "Attachments"
-            ? 700000
-            : k === "File"
-              ? 880000
-              : k === "Lines"
-                ? 80000
-                : 2000),
+          (k === "Units"
+            ? 20000
+            : k === "Attachments"
+              ? 700000
+              : k === "File"
+                ? 880000
+                : k === "Lines"
+                  ? 80000
+                  : 2000),
       "Invalid " + k,
     );
     check(k !== raw || v.trim(), "Required field " + k);
@@ -152,6 +155,7 @@ export function validate(
       );
   }
   if (t === "Company profile") {
+    if (r.Units) r.Units = JSON.stringify(units(r.Units));
     const until = r["Closed through"] || "";
     check(
       until >= closed &&
@@ -208,6 +212,7 @@ export function validate(
       "Invalid document number",
     );
   if (t === "Items") {
+    if (r.UQC) check(codes.includes(r.UQC), "Invalid UQC");
     if (r.Kind !== "Service" || r["HSN/SAC"])
       check(
         /^\d{4}(?:\d{2}){0,2}$/.test(r["HSN/SAC"] || ""),

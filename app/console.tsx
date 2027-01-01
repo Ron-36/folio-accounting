@@ -269,7 +269,11 @@ export default function Home({
       profile("Personal profile")?.Name || (app ? "My profile" : "Alex Morgan");
   return (
     <Guide.Provider
-      value={{ t: tr, scope: JSON.stringify([prefix, uid, w.id]) }}
+      value={{
+        owner: w.role === "Owner",
+        t: tr,
+        scope: JSON.stringify([prefix, uid, w.id]),
+      }}
     >
       <div lang={lang} className={dark ? "folio night" : "folio"}>
         {menu && <div className="shade" onClick={() => show(false)} />}

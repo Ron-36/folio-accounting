@@ -183,6 +183,7 @@ export function InvoiceEditor({
       <div className="invoiceSub">
         <h3>New {names[inline]}</h3>
         <Editor
+          add={add}
           key={inline}
           initial={{ Type: inline }}
           rows={rows}

@@ -30,7 +30,7 @@ const contact = "Name,Email?,Phone?,GSTIN?,Address?,Payment terms?",
 export const forms: Record<string, string> = {
   Journals: "Date,Number,Debit,Credit,Amount,Reason",
   Items:
-    "Name,SKU,Unit,Rate,Kind?,Cost?,Opening stock?,Opening date?,Reorder level?,Tax %?,HSN/SAC?,Description?,Purchase description?,Preferred vendor?,Tax preference?",
+    "Name,SKU?,Unit,UQC?,Rate?,Kind?,Cost?,Opening stock?,Opening date?,Reorder level?,Tax %?,HSN/SAC?,Description?,Purchase description?,Preferred vendor?,Tax preference?",
   Taxes: "Name,Rate",
   Salespersons: "Name",
   "Inventory Adjustments": "Item,Date,Quantity change,Reason",
@@ -59,7 +59,7 @@ export const forms: Record<string, string> = {
   Documents: "Name,Date,File",
   "Personal profile": "Name,Email,Phone?,Job title?",
   "Company profile":
-    "Name,Email,Phone?,Address?,State?,GSTIN?,Website?,Brand colour?,Invoice footer?,Reminders?,Industry?,Country?,City?,PIN code?,Primary contact?,PAN?,Organisation language?,Communication language?,Time zone?,Currency?,Fiscal year?,Closed through?",
+    "Name,Email,Phone?,Address?,State?,GSTIN?,Website?,Brand colour?,Invoice footer?,Reminders?,Industry?,Country?,City?,PIN code?,Primary contact?,PAN?,Organisation language?,Communication language?,Time zone?,Currency?,Fiscal year?,Closed through?,Units?",
 };
 export const categories = [
   "Operations",

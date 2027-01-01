@@ -1,3 +1,5 @@
+import { UnitSettings } from "./unit-picker";
+import { units } from "./units";
 import { credit } from "./credits";
 import { useGuide } from "./guidance";
 import { isPosted } from "./posting";
@@ -13,17 +15,20 @@ export function Editor({
   rows,
   save,
   close,
+  add,
   readonly = false,
 }: {
   initial: Row;
   rows: Row[];
   save: (r: Row, remove?: boolean) => Promise<void>;
   close: () => void;
+  add?: (row: Row) => Promise<void>;
   readonly?: boolean;
 }) {
   const { Type } = initial;
   const isCredit = ["Credit Notes", "Vendor Credits"].includes(Type);
-  const { t } = useGuide();
+  const { t, owner } = useGuide();
+  const [configure, showUnits] = useState(false);
   const [problem, warn] = useState("");
   const [r, set] = useState<Row>({
       ...(Type === "Items" ? { Kind: "Goods" } : {}),
@@ -52,7 +57,7 @@ export function Editor({
   const list = (type: string) => rows.filter((x) => x.Type === type);
   const choices: Record<string, string[]> = {
     Treatment: ["Return", "Price adjustment"],
-    Kind: ["Goods", "Service"],
+
     Item: list("Items")
       .filter((x) => x.Kind !== "Service")
       .map((x) => x.Name),
@@ -146,6 +151,27 @@ export function Editor({
       lock(false);
     }
   }
+  const company = list("Company profile")[0];
+  const catalog = Type === "Items" ? units(company?.Units) : [];
+  if (configure && company && add)
+    return (
+      <UnitSettings
+        company={company}
+        save={add}
+        close={(before, after) => {
+          if (before !== after) {
+            const index = before.findIndex(([name]) => name === r.Unit);
+            const choice =
+              after.length > before.length
+                ? after[after.length - 1]
+                : after[index];
+            if (choice && (!initial.id || !r.Unit))
+              set({ ...r, Unit: choice[0], UQC: choice[1] });
+          }
+          showUnits(false);
+        }}
+      />
+    );
   return (
     <form
       onSubmit={(e) => {
@@ -166,7 +192,10 @@ export function Editor({
         </p>
       )}
       <fieldset className="fields" disabled={readonly}>
-        {(forms[Type] + (Type.endsWith("profile") ? "" : ",Notes?"))
+        {(Type === "Items"
+          ? "Name,Kind,Unit,HSN/SAC?,Tax preference?,Description?"
+          : forms[Type] + (Type.endsWith("profile") ? "" : ",Notes?")
+        )
           .split(",")
           .map((raw) => {
             const k = raw.replace("?", ""),
@@ -175,7 +204,68 @@ export function Editor({
                 (k === "HSN/SAC" && r.Kind !== "Service") ||
                 (Type === "Company profile" &&
                   ["Address", "State"].includes(k));
-            if (k === "Reminders") return null;
+            if (k === "Reminders" || k === "Units") return null;
+            if (Type === "Items" && k === "Kind")
+              return (
+                <fieldset className="itemKind" key={k}>
+                  <legend>Item type *</legend>
+                  <div className="flex">
+                    {["Goods", "Service"].map((kind) => (
+                      <label key={kind}>
+                        <input
+                          type="radio"
+                          name="kind"
+                          value={kind}
+                          checked={(r.Kind || "Goods") === kind}
+                          onChange={() => set({ ...r, Kind: kind })}
+                        />
+                        {kind}
+                      </label>
+                    ))}
+                  </div>
+                </fieldset>
+              );
+            if (Type === "Items" && k === "Unit")
+              return (
+                <div key={k} className="unitField">
+                  <label>
+                    {t("Unit")} *
+                    <select
+                      required
+                      value={r.Unit || ""}
+                      onChange={(e) => {
+                        const name = e.target.value;
+                        set({
+                          ...r,
+                          Unit: name,
+                          UQC:
+                            catalog.find((x) => x[0] === name)?.[1] ||
+                            initial.UQC ||
+                            "",
+                        });
+                      }}
+                    >
+                      <option value="">Select unit</option>
+                      {r.Unit && !catalog.some((x) => x[0] === r.Unit) && (
+                        <option>{r.Unit}</option>
+                      )}
+                      {catalog.map(([name]) => (
+                        <option key={name}>{name}</option>
+                      ))}
+                    </select>
+                  </label>
+                  {r.UQC && <small>UQC · {r.UQC}</small>}
+                  {owner && add && company && !readonly && (
+                    <button
+                      type="button"
+                      className="link"
+                      onClick={() => showUnits(true)}
+                    >
+                      Configure units
+                    </button>
+                  )}
+                </div>
+              );
             if (k === "Lines")
               return (
                 <article key={k}>
@@ -212,7 +302,7 @@ export function Editor({
                                         ...l,
                                         ...(item
                                           ? {
-                                              Rate: item.Rate,
+                                              Rate: item.Rate || "",
                                               HSN: item["HSN/SAC"] || "",
                                               Tax: item["Tax %"] || "0",
                                             }

@@ -310,3 +310,54 @@
 .night .billGate small {
   color: inherit;
 }
+.unitSettings fieldset,
+.itemKind {
+  border: 0;
+  min-width: 0;
+  padding: 0;
+  margin: 0;
+}
+.unitRow {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+  margin-bottom: 10px;
+  align-items: end;
+}
+.unitRow > * {
+  min-width: 0;
+  width: 100%;
+}
+.itemKind .flex {
+  flex-wrap: wrap;
+  padding-top: 10px;
+  gap: 18px;
+}
+.folio .itemKind label {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  cursor: pointer;
+}
+.folio .itemKind input[type="radio"] {
+  width: 18px;
+  height: 18px;
+  accent-color: var(--green);
+  padding: 0;
+  margin: 0;
+}
+.unitField .link,
+.unitSettings .link {
+  padding: 10px 0;
+  font-size: 13px;
+}
+.unitField small {
+  display: block;
+  margin-top: 6px;
+}
+.unitSettings .actions {
+  position: sticky;
+  bottom: 0;
+  background: white;
+  padding: 10px 0;
+}

@@ -107,7 +107,11 @@ export function translator(language: string) {
       ? label
       : words[label]?.[language === "hi" ? 0 : 1] || label;
 }
-export const Guide = createContext({ scope: "", t: translator("en") });
+export const Guide = createContext({
+  owner: false,
+  scope: "",
+  t: translator("en"),
+});
 export const useGuide = () => useContext(Guide);
 export function Setup({
   rows,

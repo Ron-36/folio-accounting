@@ -47,15 +47,17 @@ try {
   await field("Name *").fill("Riya");
   await click("Save");
   await field("item 1").selectOption("__new__");
+  await p
+    .getByRole("combobox", { name: "Unit *", exact: true })
+    .selectOption("m");
   for (const [k, v] of Object.entries({
     "Name *": "Fabric",
-    "Rate *": "500",
-    "Unit *": "m",
-    "SKU *": "FAB1",
+
     "HSN/SAC *": "5208",
   }))
     await field(k).fill(v);
   await click("Save");
+  await field("Rate").fill("500");
   await p.getByLabel(/^Quantity/).fill("2");
   assert.equal(await field("tax 1").inputValue(), "GST18 [18%]");
   assert.equal(await field("HSN/SAC 1").inputValue(), "5208");
@@ -64,6 +66,7 @@ try {
   await field("HSN/SAC 1").fill("5208");
   await click("Add line");
   await field("item 2").selectOption("Fabric");
+  await p.getByLabel("Rate", { exact: true }).last().fill("500");
   await field("tax 2").selectOption("__new__");
   await field("Name *").fill("Test rate");
   await field("Tax rate (%) *").fill("3");
