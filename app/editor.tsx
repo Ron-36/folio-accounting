@@ -12,7 +12,15 @@ import { Row, total, money, forms, date, categories } from "./model";
 import { Button } from "./button";
 import { Trash2 } from "lucide-react";
 const blank = { Item: "", Quantity: "1", Rate: "", Tax: "0" };
-export function Editor({
+import { CustomerEditor } from "./customer-editor";
+export function Editor(props: React.ComponentProps<typeof RecordEditor>) {
+  return props.initial.Type === "Customers" ? (
+    <CustomerEditor {...props} />
+  ) : (
+    <RecordEditor {...props} />
+  );
+}
+function RecordEditor({
   initial,
   rows,
   save,

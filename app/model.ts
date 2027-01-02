@@ -1,4 +1,4 @@
-import { vendorFields } from "./purchase";
+import { vendorFields, addressKeys } from "./purchase";
 import { tax } from "./books";
 export type Row = Record<string, string>;
 export const sales = [
@@ -37,7 +37,12 @@ export const forms: Record<string, string> = {
   "Inventory Adjustments": "Item,Date,Quantity change,Reason",
   Customers:
     contact +
-    ",State?,Shipping address?,Place of supply?,GST treatment?,Default tax?,Customer type?,Salutation?,First name?,Last name?,Company name?,Work phone?,Language?,Communication?,PAN?,Contact persons?,Custom fields?,Reporting tags?,Remarks?",
+    ",State?,Shipping address?,Place of supply?,GST treatment?,Default tax?,Customer type?,Salutation?,First name?,Last name?,Company name?,Work phone?,Language?,Communication?,PAN?,Contact persons?,Custom fields?,Reporting tags?,Remarks?,Work code?,Mobile code?,Tax preference?,Currency?,Opening balance?,Date?,Portal?,Attachments?," +
+    ["Billing", "Shipping"]
+      .flatMap((side) =>
+        [...addressKeys, "Code"].map((k) => side + " " + k + "?"),
+      )
+      .join(","),
   Quotes: "Customer,Number,Date,Expiry date,Supply,Lines",
   "Sales Orders": "Customer,Number,Date,Delivery date?,Supply,Lines",
   Invoices:

@@ -155,8 +155,14 @@ export const financial = [
 ];
 export function entries(r: Row) {
   const t = r.Type;
-  if (t === "Vendors" && r["Opening balance"] && paise(r["Opening balance"]))
-    return ["Capital", "Payables"].map((account, i) => ({
+  if (
+    ["Customers", "Vendors"].includes(t) &&
+    r["Opening balance"] &&
+    paise(r["Opening balance"])
+  )
+    return (
+      t === "Customers" ? ["Receivables", "Capital"] : ["Capital", "Payables"]
+    ).map((account, i) => ({
       account,
       value: paise(r["Opening balance"]) * (i ? -1 : 1),
       date: r.Date,

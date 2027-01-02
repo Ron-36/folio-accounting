@@ -766,7 +766,9 @@ export default function Home({
             <section
               className={
                 modal === "editor" &&
-                ["Invoices", "Vendors", "Bills"].includes(editing.Type)
+                ["Invoices", "Customers", "Vendors", "Bills"].includes(
+                  editing.Type,
+                )
                   ? "invoiceDialog"
                   : ""
               }

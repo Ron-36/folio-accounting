@@ -160,10 +160,7 @@ export function statement(
       (r) =>
         r.Date <= end &&
         ((r[party] === name && [charge, payment, credit].includes(r.Type)) ||
-          (!sales &&
-            r.Type === "Vendors" &&
-            r.Name === name &&
-            r["Opening balance"])),
+          (r.Type === kind && r.Name === name && r["Opening balance"])),
     )
     .sort(chronological);
   const lines: Cells[] = [],
@@ -180,7 +177,11 @@ export function statement(
     else
       lines.push([
         r.Date,
-        r.Type === "Vendors" ? "Opening payable" : r.Type,
+        r.Type === kind
+          ? sales
+            ? "Opening receivable"
+            : "Opening payable"
+          : r.Type,
         r.Number || r.Reference || "—",
         r.Invoice || r.Bill || "—",
         rupees(Math.max(0, n)),

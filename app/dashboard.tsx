@@ -12,7 +12,12 @@ export function summary(rows: Row[]) {
   return [
     income,
     expense,
-    sum("Invoices") - sum("Payments Received", true) - sum("Credit Notes"),
+    sum("Invoices") +
+      rows
+        .filter((r) => r.Type === "Customers")
+        .reduce((sum, r) => sum + Number(r["Opening balance"] || 0), 0) -
+      sum("Payments Received", true) -
+      sum("Credit Notes"),
     sum("Bills") +
       rows
         .filter((r) => r.Type === "Vendors")

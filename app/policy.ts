@@ -105,7 +105,8 @@ export function validate(
     rows.find((x) => x.Type === "Company profile")?.["Closed through"] || "";
   if (
     old &&
-    (old.Stock || (old.Type === "Vendors" && old["Opening balance"]))
+    (old.Stock ||
+      (["Customers", "Vendors"].includes(old.Type) && old["Opening balance"]))
   ) {
     check(
       !remove &&
@@ -136,7 +137,7 @@ export function validate(
     check(
       typeof v === "string" &&
         v.length <=
-          (k === "Units"
+          (k === "Units" || k === "Contact persons"
             ? 20000
             : k === "Attachments"
               ? 700000
@@ -180,7 +181,9 @@ export function validate(
     (financial.includes(t) ||
       t === "Inventory Adjustments" ||
       (r.Stock && !old?.Stock) ||
-      (t === "Vendors" && r["Opening balance"] && !old?.["Opening balance"]))
+      (["Customers", "Vendors"].includes(t) &&
+        r["Opening balance"] &&
+        !old?.["Opening balance"]))
   )
     check(r.Date > closed, "Financial period is closed");
   if (t === "Journals")
@@ -202,6 +205,36 @@ export function validate(
         ),
       "Choose a unique tax name and a rate up to 100%",
     );
+  if (t === "Customers") {
+    if (r["Opening balance"]) {
+      if (paise(r["Opening balance"])) check(r.Date, "Enter opening date");
+      else delete r["Opening balance"];
+    }
+    if (r["Tax preference"] === "Tax Exempt") r["Default tax"] = "Non-taxable";
+    if (r.PAN) check(/^[A-Z]{5}[0-9]{4}[A-Z]$/.test(r.PAN), "Check PAN format");
+    if (r.GSTIN) {
+      check(
+        /^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][A-Z0-9]Z[A-Z0-9]$/.test(r.GSTIN),
+        "Check GSTIN format",
+      );
+      if (r.PAN) check(r.PAN === r.GSTIN.slice(2, 12), "PAN must match GSTIN");
+    }
+    if (r.Attachments) {
+      const docs: Row[] = JSON.parse(r.Attachments);
+      check(
+        Array.isArray(docs) &&
+          docs.length <= 10 &&
+          docs.every(
+            (d) =>
+              typeof d.name === "string" &&
+              /^data:(application\/pdf|image\/(png|jpeg));base64,[a-zA-Z0-9+/=]+$/.test(
+                d.data,
+              ),
+          ),
+        "Invalid customer documents",
+      );
+    }
+  }
   if (t === "Customers" && r["Default tax"])
     check(
       taxes(rows).some((x) => x.Name === r["Default tax"]),
@@ -424,7 +457,28 @@ export function validate(
       r.Lines = JSON.stringify(lines);
     }
     if (company) r.Issuer = JSON.stringify(company);
-    if (customer) r.Recipient = JSON.stringify(customer);
+    if (customer)
+      r.Recipient = JSON.stringify(
+        Object.fromEntries(
+          [
+            "Name",
+            "Email",
+            "Phone",
+            "Address",
+            "Shipping address",
+            "State",
+            "GSTIN",
+            "GST treatment",
+            "Place of supply",
+            "Default tax",
+            "Company name",
+            "Payment terms",
+            "Mobile code",
+          ]
+            .filter((k) => customer[k])
+            .map((k) => [k, customer[k]]),
+        ),
+      );
   }
   if (r.Email)
     check(/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(r.Email), "Invalid email");

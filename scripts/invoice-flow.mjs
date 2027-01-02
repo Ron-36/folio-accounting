@@ -35,9 +35,16 @@ try {
   await click("New Invoice");
   await field("Invoice number *").fill("TEST-01");
   await field("customer").selectOption("__new__");
-  await field("Name *").fill("Studio North");
-  await field("Billing address").fill("Ahmedabad");
-  await field("State").selectOption("Gujarat");
+  await field("Display name *").fill("Studio North");
+  await p
+    .getByRole("combobox", { name: "GST treatment *" })
+    .selectOption("Consumer");
+  await p
+    .getByRole("combobox", { name: "Place of supply *" })
+    .selectOption("Gujarat");
+  await click("Address");
+  await field("Street 1").first().fill("Ahmedabad");
+  await click("Other details");
   await field("Payment terms").selectOption("Net 30");
   await field("Default tax").selectOption("GST18 [18%]");
   await click("Save");

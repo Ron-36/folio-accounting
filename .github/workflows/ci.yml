@@ -45,6 +45,7 @@ jobs:
           npm run test:responsive
           node scripts/ux.mjs
           node scripts/units.mjs
+          node scripts/customers.mjs
           node scripts/invoice-flow.mjs
           node scripts/purchases.mjs
           node scripts/debit.mjs

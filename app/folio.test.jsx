@@ -3,6 +3,8 @@ jest.mock("firebase/firestore", () => ({}));
 import { act, render, screen, fireEvent } from "@testing-library/react";
 import { Editor } from "./editor";
 import { total, forms, seed } from "./model";
+import { entries } from "./books";
+import { statement } from "./operations";
 import { summary } from "./dashboard";
 test("amount includes tax", () =>
   expect(total([{ Rate: "100", Quantity: "2", Tax: "18" }])).toBe(236));
@@ -26,8 +28,14 @@ test("customer submission", async () => {
       close={() => {}}
     />,
   );
-  fireEvent.change(screen.getByLabelText("Name *"), {
+  fireEvent.change(screen.getByLabelText("Display name *"), {
     target: { value: "Studio" },
+  });
+  fireEvent.change(screen.getByLabelText("Place of supply *"), {
+    target: { value: "Gujarat" },
+  });
+  fireEvent.change(screen.getByLabelText("GST treatment *"), {
+    target: { value: "Consumer" },
   });
   await act(async () => {
     fireEvent.click(screen.getByText("Save"));
@@ -44,8 +52,14 @@ test("saves a customer across demo sessions", async () => {
   fireEvent.click(screen.getByText("Sales"));
   fireEvent.click(screen.getByText("Customers"));
   fireEvent.click(screen.getByText("New Customer"));
-  fireEvent.change(screen.getByLabelText("Name *"), {
+  fireEvent.change(screen.getByLabelText("Display name *"), {
     target: { value: "Juniper Ltd" },
+  });
+  fireEvent.change(screen.getByLabelText("Place of supply *"), {
+    target: { value: "Gujarat" },
+  });
+  fireEvent.change(screen.getByLabelText("GST treatment *"), {
+    target: { value: "Consumer" },
   });
   await act(async () => {
     fireEvent.click(screen.getByText("Save"));
@@ -78,4 +92,22 @@ test("reports can switch to GST summary", () => {
     target: { value: "GST summary" },
   });
   expect(screen.getByText("IGST")).toBeTruthy();
+});
+test("customer opening balance agrees across the dashboard, statement and books", () => {
+  const customer = {
+    Type: "Customers",
+    Name: "Lotus",
+    Date: "2026-04-01",
+    "Opening balance": "123.45",
+  };
+  expect(summary([customer])[2]).toBe(123.45);
+  expect(
+    statement([customer], "Customers", "Lotus", "2026-05-01", "2026-05-31"),
+  ).toMatchObject({ opening: 12345, balance: 12345 });
+  expect(
+    entries(customer).map(({ account, value }) => [account, value]),
+  ).toEqual([
+    ["Receivables", 12345],
+    ["Capital", -12345],
+  ]);
 });

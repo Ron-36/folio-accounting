@@ -80,8 +80,9 @@ async function exercise(n) {
     await save();
     await go("Sales", "Customers");
     await click("New Customer");
-    await fill("Name *", customer);
-    await select("State", "Gujarat");
+    await fill("Display name *", customer);
+    await select("GST treatment *", "Consumer");
+    await select("Place of supply *", "Gujarat");
     await select("Payment terms", "Net 15");
     await save();
     await go("Purchases", "Vendors");

@@ -486,3 +486,127 @@
   line-height: 1.7;
   overflow-wrap: anywhere;
 }
+.customerForm {
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+.customerForm fieldset {
+  border: none;
+  min-width: 0;
+  padding: 0;
+  margin: 0;
+}
+.customerForm h3 {
+  font-size: 15px;
+  margin: 12px 0;
+}
+.custGrid,
+.custPhone {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+  margin: 14px 0;
+}
+.custGrid.triple {
+  grid-template-columns: minmax(90px, 0.6fr) repeat(2, minmax(0, 1fr));
+}
+.custGrid > * {
+  min-width: 0;
+}
+.customerForm label {
+  display: block;
+}
+.custPhone {
+  grid-template-columns: 88px minmax(0, 1fr);
+  gap: 5px;
+  margin: 6px 0 0;
+}
+.customerForm .custPhone input {
+  margin: 0;
+}
+.customerForm .custChoice,
+.customerForm .custChoice label,
+.custTabs {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+.customerForm .custChoice {
+  margin: 18px 0;
+}
+.customerForm .custChoice label {
+  cursor: pointer;
+  gap: 7px;
+}
+.customerForm .custChoice input {
+  height: 17px;
+  width: 17px;
+  accent-color: var(--green);
+  margin: 0;
+}
+.custTabs {
+  gap: 3px;
+  border-bottom: var(--border);
+  margin: 6px 0 16px;
+}
+.custTabs button {
+  font-size: 13px;
+  border-radius: 0;
+  border-bottom: 2px solid transparent;
+}
+.custTabs button[aria-pressed="true"] {
+  color: var(--green);
+  border-color: currentColor;
+}
+.custHint,
+.custContact {
+  padding: 14px;
+  background: #eff7f5;
+  border-radius: 10px;
+  margin: 12px 0;
+}
+.night :is(.custHint, .custContact) {
+  background: #132b32;
+}
+.custHint a,
+.customerForm a {
+  color: var(--green);
+}
+.customerForm [data-panel="1"] label {
+  margin: 12px 0;
+}
+.customerForm textarea {
+  width: 100%;
+  padding: 12px;
+  font: inherit;
+  margin: 8px 0;
+  border: var(--border);
+  border-radius: 8px;
+}
+.customerForm .actions {
+  position: sticky;
+  bottom: 0;
+  background: white;
+  padding: 12px 0;
+}
+.customerForm input[type="file"] {
+  max-width: 100%;
+}
+@media (max-width: 680px) {
+  .custGrid,
+  .custGrid.triple {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .custTabs button {
+    flex: 1 0 45%;
+    justify-content: center;
+    padding: 8px 2px;
+  }
+  .customerForm .custChoice span {
+    width: 100%;
+  }
+  .customerForm .actions {
+    flex-wrap: wrap;
+  }
+}
